@@ -15,6 +15,7 @@ One mobile-first web app holding several games (Riffle = blackjack, Nona = sudok
 
 ## Game <-> shell bridge (`window.PB`, top of every game file)
 Game to shell: `PB.hello()` (once ready), `PB.stats({xp,streak,best,season,level,coins})`, `PB.unlock(id)`, `PB.equip(id)`, `PB.openProfile()`, `PB.home()`, `PB.fullscreen()`, `PB.lb(cb)`, `PB.prizeDone(d)`.
+The shell also sends `{t:'safe',top,full}`: it measures the camera inset (env() is 0 inside iframes) and the bridge sets `--safe-top` on the game. Use `var(--safe-top,env(safe-area-inset-top,0px))` for anything near the top edge.
 Shell to game: `window.__suspend()`, `window.__resume()`, `window.__prize({month,place,coins})`, `PB.on(profile => ...)`.
 
 ## Adding a game

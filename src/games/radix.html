@@ -65,7 +65,7 @@ input{font:inherit;color:inherit;border:0;outline:0}
   position:relative;
   background:var(--bg);
   padding:
-    env(safe-area-inset-top,0px)
+    var(--safe-top,env(safe-area-inset-top,0px))
     env(safe-area-inset-right,0px)
     env(safe-area-inset-bottom,0px)
     env(safe-area-inset-left,0px);
@@ -547,7 +547,7 @@ input{font:inherit;color:inherit;border:0;outline:0}
 /* Toast */
 #toast{
   position:fixed;
-  top:calc(env(safe-area-inset-top,0px) + 14px);
+  top:calc(var(--safe-top,env(safe-area-inset-top,0px)) + 14px);
   left:50%;
   transform:translate(-50%,-20px);
   background:#2f2f34;
@@ -591,7 +591,7 @@ input{font:inherit;color:inherit;border:0;outline:0}
   position:relative;
   width:100%;
   max-width:520px;
-  height:93%;
+  height:min(93%,calc(100% - var(--safe-top,env(safe-area-inset-top,0px)) - 18px));
   background:var(--sheet);
   border-radius:36px 36px 0 0;
   display:flex;
@@ -842,6 +842,10 @@ input{font:inherit;color:inherit;border:0;outline:0}
   font-variant-numeric:tabular-nums;
 }
 
+@media (max-height:700px) and (pointer:coarse){
+  .top-left{position:relative}
+  .pause-btn{position:absolute;left:58px;top:4px;width:42px;height:42px}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{
     animation-duration:.01ms!important;
@@ -976,16 +980,17 @@ input{font:inherit;color:inherit;border:0;outline:0}
 
 <script>
 window.PB=(function(){
- const GAME='radix',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[];
+ const GAME='radix',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[],full=false;
  const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
  const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
  addEventListener('message',e=>{const d=e.data;if(!d||d.p!=='parlor')return;
   if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
+  else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
- return{game:GAME,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
+ return{game:GAME,embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
   openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
@@ -2198,8 +2203,8 @@ window.PB=(function(){
 
       <div class="sec-label">System</div>
       <button type="button" class="list-row" id="fsBtn">
-        <div class="row-main"><div class="row-title">Fullscreen</div><div class="row-sub">${document.fullscreenElement ? 'Active' : 'Tap to expand'}</div></div>
-        <span class="row-sub">${document.fullscreenElement ? 'On' : 'Off'}</span>
+        <div class="row-main"><div class="row-title">Fullscreen</div><div class="row-sub">${PB.isFull() ? 'Active' : 'Tap to expand'}</div></div>
+        <span class="row-sub">${PB.isFull() ? 'On' : 'Off'}</span>
       </button>
       <button type="button" class="list-row" id="verifyBtn">
         <div class="row-main"><div class="row-title">Verify generator</div><div class="row-sub">Tests 2,400+ problems inline</div></div>
@@ -2263,6 +2268,7 @@ window.PB=(function(){
     }));
     $('fsBtn').addEventListener('click', async () => {
       try {
+        if (PB.embedded) return PB.fullscreen();
         if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
         else await document.exitFullscreen();
       } catch { showToast('Not supported'); }
@@ -2639,6 +2645,7 @@ function radixLb(d) {
     }
   }
 
+  window.__safe = () => { if (activeSheet === 'settings') renderSheet('settings', true); };
   window.__suspend = () => { if (mode === 'playing') togglePause(); };
   window.__prize = d => { state.progression.coins += d.coins; saveState(); showToast(`Last month #${d.place} · +${fmt(d.coins)} coins`); PB.prizeDone(d); };
   init();
