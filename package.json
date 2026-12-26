@@ -6,5 +6,9 @@
     "start": "node server.js",
     "test": "node build.js && node test/smoke.js"
   },
-  "devDependencies": { "playwright": "^1.50.0" }
+  "devDependencies": {
+    "@fontsource/nunito": "^6.0.0",
+    "playwright": "^1.50.0",
+    "three": "^0.188.0"
+  }
 }

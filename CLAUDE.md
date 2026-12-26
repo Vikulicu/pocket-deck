@@ -7,10 +7,12 @@ One mobile-first web app holding several games (Riffle = blackjack, Nona = sudok
 - `src/avatars.js`: avatar catalogs (`RiffleAv`, `NonaAv`, `RadixAv`), injected into the shell. Riffle, Nona and Radix also hold their own copy for their in-game shop: change both.
 - `src/games/<id>.html`: each game is a complete page, run in its own iframe (`srcdoc`).
 - `build.js`: bundles all of it into `parlor.html`. **Never edit `parlor.html` by hand.**
+- `tools/render-icons.js` + `tools/icon-models.js`: Three.js models rendered to `src/icons/*.webp`, embedded by `build.js` (under 700 KB in total). Use `ic(name,size)` in the shell and `PB.ic(name,size)` in games.
 - `server.js`: no dependencies. Serves `parlor.html`, stores one JSON per profile in `data/`, accounts, per-game leaderboards, month-end prizes. Port 3301.
 
 ## Commands
 - `npm install && npx playwright install chromium` once, then `npm test` (build + opens every game at three sizes).
+- `node tools/render-icons.js [name ...] [--sheet file.png]` after changing a model.
 - `node build.js` after any change in `src/`.
 
 ## Game <-> shell bridge (`window.PB`, top of every game file)

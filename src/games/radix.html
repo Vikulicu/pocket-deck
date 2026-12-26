@@ -760,30 +760,8 @@ input{font:inherit;color:inherit;border:0;outline:0}
 .reward-item.xp{color:var(--fg)}
 
 /* 3-Chevron XP Marker */
-.xp-chevrons{
-  display:inline-flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  width:14px;
-  height:18px;
-  animation:xpJiggle 2.8s ease-in-out infinite;
-}
-.xp-chevrons svg{
-  width:12px;
-  height:6px;
-  margin:-1px 0;
-  stroke:#cfd2d8;
-  stroke-width:1.8;
-  fill:none;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-  opacity:.3;
-}
-.xp-chevrons svg:nth-child(3){animation:chevPulse 2.8s ease-in-out infinite 0s}
-.xp-chevrons svg:nth-child(2){animation:chevPulse 2.8s ease-in-out infinite .28s}
-.xp-chevrons svg:nth-child(1){animation:chevPulse 2.8s ease-in-out infinite .56s}
-@keyframes chevPulse{0%,100%{opacity:.28}35%{opacity:1}70%{opacity:.32}}
+.xp-bob{animation:xpBob 2.8s ease-in-out infinite}
+@keyframes xpBob{50%{transform:translateY(-1.5px)}}
 @keyframes xpJiggle{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
 
 .xp-bar-wrap{width:100%;max-width:310px;margin:2px auto 12px}
@@ -812,9 +790,10 @@ input{font:inherit;color:inherit;border:0;outline:0}
 
 /* Profile */
 .profile-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 14px}
-.medal-circle{width:88px;height:88px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-variant-numeric:tabular-nums}
-.medal-circle .m-lvl{font-size:30px;font-weight:300;line-height:1}
-.medal-circle .m-sub{font-size:11px;letter-spacing:.4px;opacity:.88;margin-top:2px}
+.medal-circle{width:116px;height:116px;position:relative;color:#fff;font-variant-numeric:tabular-nums}
+.medal-circle .m-lvl,.medal-dot b{position:absolute;left:0;right:0;top:41%;transform:translateY(-50%);text-align:center;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.medal-circle .m-lvl{font-size:32px;font-weight:600}
+.m-sub{font-size:14px;color:var(--mut)}
 .name-row{display:flex;gap:8px;width:100%;margin-top:4px}
 .name-input{flex:1;background:var(--row);border-radius:20px;padding:12px 16px;font-size:15px;color:var(--fg);min-height:48px}
 .avatar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
@@ -828,7 +807,7 @@ input{font:inherit;color:inherit;border:0;outline:0}
 .medals-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .medal-mini{background:var(--row);border-radius:18px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:.45}
 .medal-mini.earned{opacity:1}
-.medal-dot{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;color:#fff}
+.medal-dot{width:48px;height:48px;position:relative;color:#fff}.medal-dot b{font-size:13px;font-weight:700}
 .medal-mini span{font-size:11px;color:var(--mut)}
 
 .verify-card{
@@ -983,6 +962,11 @@ window.PB=(function(){
  const GAME='radix',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[],full=false;
  const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
  const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
+ // rendered icons live once in the shell; tools/render-icons.js makes them
+ let IC={};try{IC=(!standalone&&parent.ICONS)||{}}catch(e){}
+ const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+(IC[n]||'data:,')+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
+ st.textContent+='.ic{display:inline-block;flex:none;vertical-align:middle;object-fit:contain;pointer-events:none}:root{--ic-coin:url('+(IC.coin||'data:,')+');--ic-case:url('+(IC.case||'data:,')+')}';
+ document.querySelectorAll('[data-ic]').forEach(e=>{e.src=IC[e.dataset.ic]||'data:,'});
  addEventListener('message',e=>{const d=e.data;if(!d||d.p!=='parlor')return;
   if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
@@ -990,7 +974,7 @@ window.PB=(function(){
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
- return{game:GAME,embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
+ return{game:GAME,ic,icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
   openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
@@ -1948,7 +1932,7 @@ window.PB=(function(){
   /* =========================================================================
      SVG HELPERS
      ========================================================================= */
-  const coinSvg = (s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#f6c86a" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" opacity=".6"/></svg>`;
+  const coinSvg = (s = 17) => PB.ic('coin', s + 5);
 
   function avatarSvg(id, size = 32) {
     const c = 'currentColor';
@@ -2116,27 +2100,27 @@ window.PB=(function(){
     const themeName = (THEMES.find(t => t.id === state.styles.theme) || THEMES[0]).name;
     elSheetBody.innerHTML = `<div class="menu-grid">
       <button class="menu-tile" type="button" data-nav="settings">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="var(--card-bg)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="var(--card-bg)"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2" fill="var(--card-bg)"/></svg>
+        ${PB.ic("settings", 52)}
         <span class="menu-tile-label">Settings</span>
         <span class="menu-tile-sub">${fmtClock(state.config.duration)} · ${renderOpsShort()}</span>
       </button>
       <button class="menu-tile" type="button" data-nav="history">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 16 9 11 13 14 20 7"/><polyline points="15 7 20 7 20 12"/></svg>
+        ${PB.ic("history", 52)}
         <span class="menu-tile-label">History</span>
         <span class="menu-tile-sub">${fmt(state.history.length)} runs</span>
       </button>
       <button class="menu-tile" type="button" data-nav="profile">
-        ${PB.avHtml(26)}
+        ${PB.ic("season", 52)}
         <span class="menu-tile-label">Season</span>
         <span class="menu-tile-sub">${tier.name} · Lv ${lvl.level}</span>
       </button>
       <button class="menu-tile" type="button" data-nav="styles">
-        ${coinSvg(24)}
+        ${PB.ic("customize", 52)}
         <span class="menu-tile-label">Styles</span>
         <span class="menu-tile-sub">${themeName} · ${fmt(state.progression.coins)}</span>
       </button>
       <button class="menu-tile" type="button" data-nav="home">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>
+        ${PB.ic("deck", 52)}
         <span class="menu-tile-label">Deck</span>
         <span class="menu-tile-sub">All games</span>
       </button>
@@ -2319,11 +2303,7 @@ window.PB=(function(){
         <div class="reward-row">
           <span class="reward-item">${coinSvg(18)} <span id="resCoinsVal">+0</span></span>
           <span class="reward-item xp">
-            <span class="xp-chevrons" aria-hidden="true">
-              <svg viewBox="0 0 12 6"><polyline points="1,5 6,1 11,5"/></svg>
-              <svg viewBox="0 0 12 6"><polyline points="1,5 6,1 11,5"/></svg>
-              <svg viewBox="0 0 12 6"><polyline points="1,5 6,1 11,5"/></svg>
-            </span>
+            ${PB.ic('xp', 24, 'xp-bob')}
             <span id="resXpVal">+0 XP</span>
           </span>
         </div>
@@ -2440,12 +2420,12 @@ function radixLb(d) {
       </button>`;
     }).join('');
     const medals = MEDAL_TIERS.map(t => `<div class="medal-mini ${lvl.level >= t.minLvl ? 'earned' : ''}">
-      <div class="medal-dot" style="background:${t.bg}">${t.minLvl}</div><span>${t.name}</span>
+      <div class="medal-dot">${PB.ic(PB.medal(t.name), 48)}<b>${t.minLvl}</b></div><span>${t.name}</span>
     </div>`).join('');
 
     elSheetBody.innerHTML = `
       <div class="profile-hero">
-        <div class="medal-circle" style="background:${tier.bg}"><span class="m-lvl">${lvl.level}</span><span class="m-sub">${tier.name}</span></div>
+        <div class="medal-circle">${PB.ic(PB.medal(tier.name), 116)}<span class="m-lvl">${lvl.level}</span></div><span class="m-sub">${tier.name}</span>
         <div class="xp-bar-wrap" style="margin:4px 0 0">
           <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${lvl.pct}%"></div></div>
           <div class="xp-bar-meta"><span>${state.progression.month}</span><span>${lvl.currentXp} / 500 XP</span></div>

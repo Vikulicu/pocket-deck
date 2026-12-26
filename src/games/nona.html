@@ -104,7 +104,7 @@ body[data-shape="crisp"]{--cell-r:3px}
   transition:color .35s var(--ease),transform .35s var(--ease);
 }
 .balance.flash-win{color:var(--win);transform:scale(1.06)}
-.coin-dot{width:14px;height:14px;flex-shrink:0}
+.coin-dot{width:22px;height:22px;flex-shrink:0}
 
 /* Stage */
 .stage{
@@ -213,16 +213,8 @@ body[data-shape="crisp"]{--cell-r:3px}
 }
 .rew-coin{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
 .rew-xp{display:flex;align-items:center;gap:4px;color:#cfd2d8;font-variant-numeric:tabular-nums}
-.chev-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;width:12px;height:18px;gap:1px}
-.chev-stack path{fill:none;stroke:#cfd2d8;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.25}
-.chev-stack.anim path:nth-child(3){animation:chevPulse 2.8s infinite 0s}
-.chev-stack.anim path:nth-child(2){animation:chevPulse 2.8s infinite .28s}
-.chev-stack.anim path:nth-child(1){animation:chevPulse 2.8s infinite .56s}
-@keyframes chevPulse{
-  0%,100%{opacity:.22;transform:translateY(0)}
-  35%{opacity:1;transform:translateY(-1px)}
-  65%{opacity:.35;transform:translateY(.5px)}
-}
+.xp-bob{animation:xpBob 2.8s ease-in-out infinite}
+@keyframes xpBob{50%{transform:translateY(-1.5px)}}
 
 /* Curved Bottom Control Panel */
 #panel{
@@ -437,6 +429,7 @@ body[data-shape="crisp"]{--cell-r:3px}
   position:absolute;top:0;bottom:0;left:50%;width:2px;
   background:var(--mint);transform:translateX(-50%);z-index:5;pointer-events:none;
 }
+.reel-track:has(.reel-idle){width:100%;justify-content:center}
 .reel-track{display:flex;align-items:center;height:100%;position:absolute;left:0;top:0;will-change:transform}
 .reel-item{
   width:92px;height:108px;margin:0 4px;flex-shrink:0;
@@ -484,7 +477,7 @@ body[data-shape="crisp"]{--cell-r:3px}
 
     <div class="balance-wrap" id="btn-balance">
       <div class="balance" id="balance">
-        <svg class="coin-dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#f6c86a"/><circle cx="8" cy="8" r="4" fill="none" stroke="#111" stroke-opacity=".28" stroke-width="1.2"/></svg>
+        <img class="coin-dot" data-ic="coin" alt="">
         <span id="coin-num">10,000</span>
       </div>
     </div>
@@ -521,15 +514,11 @@ body[data-shape="crisp"]{--cell-r:3px}
     <div id="status"></div>
     <div id="reward-row" hidden>
       <span class="rew-coin">
-        <svg class="coin-dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#f6c86a"/></svg>
+        <img class="coin-dot" data-ic="coin" alt="">
         <span id="rew-coins">+0</span>
       </span>
       <span class="rew-xp">
-        <svg class="chev-stack anim" viewBox="0 0 12 18">
-          <path d="M2 5 L6 1.5 L10 5"></path>
-          <path d="M2 10.5 L6 7 L10 10.5"></path>
-          <path d="M2 16 L6 12.5 L10 16"></path>
-        </svg>
+        <img class="coin-dot xp-bob" data-ic="xp" alt="">
         <span id="rew-xp">+0 XP</span>
       </span>
     </div>
@@ -598,6 +587,11 @@ window.PB=(function(){
  const GAME='nona',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[],full=false;
  const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
  const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
+ // rendered icons live once in the shell; tools/render-icons.js makes them
+ let IC={};try{IC=(!standalone&&parent.ICONS)||{}}catch(e){}
+ const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+(IC[n]||'data:,')+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
+ st.textContent+='.ic{display:inline-block;flex:none;vertical-align:middle;object-fit:contain;pointer-events:none}:root{--ic-coin:url('+(IC.coin||'data:,')+');--ic-case:url('+(IC.case||'data:,')+')}';
+ document.querySelectorAll('[data-ic]').forEach(e=>{e.src=IC[e.dataset.ic]||'data:,'});
  addEventListener('message',e=>{const d=e.data;if(!d||d.p!=='parlor')return;
   if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
@@ -605,7 +599,7 @@ window.PB=(function(){
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
- return{game:GAME,embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
+ return{game:GAME,ic,icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
   openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
@@ -1647,16 +1641,16 @@ function renderSheet(name){
     sheetHdr.classList.add("hidden");
     const totalCases = (state.casesOwned.standard||0) + (state.casesOwned.premier||0) + (state.casesOwned.obsidian||0);
     sheetBody.innerHTML = `<div class="menu-grid">
-      <button class="menu-tile" data-go="newgame"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-5M12 20V10M19 20V4"/></svg></span><span class="menu-lbl">Play</span><span class="menu-sub">5 modes</span></button>
-      <button class="menu-tile" data-go="leaderboard"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 21h8M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span><span class="menu-lbl">Leaderboard</span><span class="menu-sub">Monthly prizes</span></button>
-      <button class="menu-tile" data-go="avatars"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4.500"/><path d="M4 21c1-4.500 4-6 8-6s7 1.500 8 6"/></svg></span><span class="menu-lbl">Avatars</span><span class="menu-sub">${AVATARS.filter(a => ownedAv(a.id)).length}/${AVATARS.length}</span></button>
-      <button class="menu-tile" data-go="cases"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l2-4h12l2 4v10H4zM4 9h16"/><path d="M10 9v3h4V9"/></svg></span><span class="menu-lbl">Cases</span><span class="menu-sub">${totalCases} unopened</span></button>
-      <button class="menu-tile" data-go="profile"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.500 1.500-2 3-2s2.500.500 3 2M15 10h3M15 14h3"/></svg></span><span class="menu-lbl">Profile</span><span class="menu-sub">Lv ${state.level}</span></button>
-      <button class="menu-tile" data-go="spin"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7"/></svg></span><span class="menu-lbl">Daily Spin</span><span class="menu-sub">${state.spinDate !== getTodayKey() ? "1 free left" : "Tomorrow"}</span></button>
-      <button class="menu-tile" data-go="customize"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span><span class="menu-lbl">Customize</span><span class="menu-sub">Themes</span></button>
-      <button class="menu-tile" data-go="stats"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/></svg></span><span class="menu-lbl">Stats</span><span class="menu-sub">${state.stats.won} won</span></button>
-      <button class="menu-tile" data-go="settings"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span class="menu-lbl">Settings</span><span class="menu-sub">Rules</span></button>
-      <button class="menu-tile" data-go="home"><span class="menu-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M5 7v10M19 7v10M2 9v6M22 9v6"/></svg></span><span class="menu-lbl">Deck</span><span class="menu-sub">All games</span></button>
+      <button class="menu-tile" data-go="newgame"><span class="menu-ico">${PB.ic("play",52)}</span><span class="menu-lbl">Play</span><span class="menu-sub">5 modes</span></button>
+      <button class="menu-tile" data-go="leaderboard"><span class="menu-ico">${PB.ic("trophy",52)}</span><span class="menu-lbl">Leaderboard</span><span class="menu-sub">Monthly prizes</span></button>
+      <button class="menu-tile" data-go="avatars"><span class="menu-ico">${PB.ic("avatars",52)}</span><span class="menu-lbl">Avatars</span><span class="menu-sub">${AVATARS.filter(a => ownedAv(a.id)).length}/${AVATARS.length}</span></button>
+      <button class="menu-tile" data-go="cases"><span class="menu-ico">${PB.ic("case",52)}</span><span class="menu-lbl">Cases</span><span class="menu-sub">${totalCases} unopened</span></button>
+      <button class="menu-tile" data-go="profile"><span class="menu-ico">${PB.ic("profile",52)}</span><span class="menu-lbl">Profile</span><span class="menu-sub">Lv ${state.level}</span></button>
+      <button class="menu-tile" data-go="spin"><span class="menu-ico">${PB.ic("wheel",52)}</span><span class="menu-lbl">Daily Spin</span><span class="menu-sub">${state.spinDate !== getTodayKey() ? "1 free left" : "Tomorrow"}</span></button>
+      <button class="menu-tile" data-go="customize"><span class="menu-ico">${PB.ic("customize",52)}</span><span class="menu-lbl">Customize</span><span class="menu-sub">Themes</span></button>
+      <button class="menu-tile" data-go="stats"><span class="menu-ico">${PB.ic("stats",52)}</span><span class="menu-lbl">Stats</span><span class="menu-sub">${state.stats.won} won</span></button>
+      <button class="menu-tile" data-go="settings"><span class="menu-ico">${PB.ic("settings",52)}</span><span class="menu-lbl">Settings</span><span class="menu-sub">Rules</span></button>
+      <button class="menu-tile" data-go="home"><span class="menu-ico">${PB.ic("deck",52)}</span><span class="menu-lbl">Deck</span><span class="menu-sub">All games</span></button>
     </div>`;
     sheetBody.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { const g = b.dataset.go; if(g === "profile"){ closeSheet(); PB.openProfile(); } else if(g === "home"){ closeSheet(); PB.home(); } else openSheet(g); }));
   } else if(name === "newgame"){
@@ -1757,7 +1751,7 @@ function renderSheet(name){
     const owned = state.casesOwned[c.id] || 0;
     sheetBody.innerHTML = `
       <div class="tab-strip">${CASES.map(x=>`<button class="tab-btn ${x.id===c.id?"on":""}" data-cid="${x.id}">${x.name} (${state.casesOwned[x.id]||0})</button>`).join("")}</div>
-      <div class="reel-viewport"><div class="reel-needle"></div><div class="reel-track" id="reel-track"></div></div>
+      <div class="reel-viewport"><div class="reel-needle"></div><div class="reel-track" id="reel-track">${PB.ic("case",84,"reel-idle")}</div></div>
       <div id="case-result" style="text-align:center;min-height:20px;margin-bottom:10px"></div>
       <div style="text-align:center;margin-bottom:14px">
         <button class="pill-btn ${owned?"":"gold"}" id="btn-open-case">${owned ? `Open free (${owned})` : `Open · ${fmtNum(c.cost)} coins`}</button>
@@ -1773,13 +1767,14 @@ function renderSheet(name){
   } else if(name === "spin"){
     sheetHdr.classList.remove("hidden"); sheetTitle.textContent = "Daily Spin";
     const ready = state.spinDate !== getTodayKey();
+    const wp = (i, ic, label) => `<g transform="rotate(${i*60+30}) translate(0,-62)"><text y="-19" fill="#f4f4f4" font-size="11" font-weight="600" text-anchor="middle">${label}</text><image href="${PB.icon(ic)}" x="-17" y="-14" width="34" height="34"/></g>`;
     sheetBody.innerHTML = `<div class="wheel-wrap"><div class="wheel-ptr"></div><svg id="wheel-svg" viewBox="0 0 200 200"><g transform="translate(100,100)">
-      <path d="M0,0 L0,-96 A96,96 0 0,1 83,-48 Z" fill="#2c2c30"/><text x="34" y="-54" fill="#f6c86a" font-size="11" text-anchor="middle">+250</text>
-      <path d="M0,0 L83,-48 A96,96 0 0,1 83,48 Z" fill="#333337"/><text x="58" y="4" fill="#6ee7b7" font-size="11" text-anchor="middle">+1 Case</text>
-      <path d="M0,0 L83,48 A96,96 0 0,1 0,96 Z" fill="#2c2c30"/><text x="34" y="60" fill="#f6c86a" font-size="11" text-anchor="middle">+600</text>
-      <path d="M0,0 L0,96 A96,96 0 0,1 -83,48 Z" fill="#333337"/><text x="-34" y="60" fill="#f4f4f4" font-size="11" text-anchor="middle">+2 Hints</text>
-      <path d="M0,0 L-83,48 A96,96 0 0,1 -83,-48 Z" fill="#2c2c30"/><text x="-58" y="4" fill="#f6c86a" font-size="11" text-anchor="middle">+1,200</text>
-      <path d="M0,0 L-83,-48 A96,96 0 0,1 0,-96 Z" fill="#333337"/><text x="-34" y="-54" fill="#6ee7b7" font-size="11" text-anchor="middle">+1 Case</text>
+      <path d="M0,0 L0,-96 A96,96 0 0,1 83,-48 Z" fill="#2c2c30"/>${wp(0,"coin","250")}
+      <path d="M0,0 L83,-48 A96,96 0 0,1 83,48 Z" fill="#333337"/>${wp(1,"case","Case")}
+      <path d="M0,0 L83,48 A96,96 0 0,1 0,96 Z" fill="#2c2c30"/>${wp(2,"coin","600")}
+      <path d="M0,0 L0,96 A96,96 0 0,1 -83,48 Z" fill="#333337"/>${wp(3,"hint","+2 Hints")}
+      <path d="M0,0 L-83,48 A96,96 0 0,1 -83,-48 Z" fill="#2c2c30"/>${wp(4,"coin","1,200")}
+      <path d="M0,0 L-83,-48 A96,96 0 0,1 0,-96 Z" fill="#333337"/>${wp(5,"case","Case")}
       <circle r="18" fill="#121212"/></g></svg></div>
       <div style="text-align:center"><button class="pill-btn" id="btn-spin" ${ready?"":"disabled"}>${ready?"Spin":"Come back tomorrow"}</button></div>`;
     if(ready){
