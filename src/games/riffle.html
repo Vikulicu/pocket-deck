@@ -232,7 +232,7 @@ window.PB=(function(){
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
- return{game:GAME,ic,icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
+ return{game:GAME,ic,avOf:id=>{try{return standalone?'':'<span class="pb-av">'+parent.avInner(id,64)+'</span>'}catch(e){return''}},icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
   openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),

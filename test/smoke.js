@@ -37,6 +37,25 @@ async function safeTop(b, w, h) {
   check(all(await read(), '6px'), tag + 'back to windowed');
   await p.context().close();
 }
+// Plays Kicker, reloading in the middle of hands: the saved hand must come back unchanged and chips must add up.
+async function kicker(b, hands, seat) {
+  const p = await open(b, 412, 892, true), S = `JSON.parse(localStorage.getItem('kicker-1'))`; let reloads = 0, same = true, sums = true, n = 0;
+  const enter = async () => { await p.evaluate(`openGame('kicker')`); await p.waitForFunction('loaded.kicker'); return p.frames().at(-1); };
+  await p.evaluate(`localStorage.setItem('kicker-1', JSON.stringify({ cfg: { spd: 2, hap: 0, hint: 1 } }))`); let f = await enter();
+  const sum = async () => p.evaluate(`(s => s.coins + s.T.seats.reduce((a, x) => a + x.stack + (s.T.h.phase === 'done' ? 0 : x.put), 0))(${S})`), ready = () => f.waitForFunction(`mode === 'acts' || mode === 'end'`, null, { timeout: 30000 });
+  await ready(); await f.click('[data-e=sit]');
+  for (let i = 0; i < 60 && n < hands; i++) {
+    await p.waitForTimeout(120); await ready(); if (await sum() !== 16000) sums = false;
+    if (i % 3 === seat) { const a = await p.evaluate(`JSON.stringify(${S}.T)`); await p.reload(); await p.waitForTimeout(500); f = await enter(); await ready(); const z = await p.evaluate(`JSON.stringify(${S}.T)`); if (a !== z) same = false; reloads++; }
+    if (await f.evaluate('mode') === 'end') { n++; if (!await f.$('[data-e=next]')) break; if (n < hands) await f.click('[data-e=next]'); }
+    else if (i % 5 === seat + 1 && await f.evaluate('L.raise')) { await f.click('#braise'); await p.waitForTimeout(500); await f.click('#rok'); }
+    else await f.click('#bcall');
+  }
+  check(n > 0 && same, 'kicker table ' + (seat + 1) + ' resumes the same hand after ' + reloads + ' reloads, ' + n + ' hands'); check(sums, 'kicker chips add up');
+  const left = await p.evaluate(`(s => s.coins + s.T.seats[0].stack)(${S})`); await ready(); await f.click('[data-e=leave]'); await p.waitForTimeout(300);
+  check(await p.evaluate(`${S}.coins`) === left && await p.evaluate(`${S}.T`) === null, 'kicker stack comes along when leaving');
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -44,7 +63,7 @@ async function safeTop(b, w, h) {
   const b = await chromium.launch();
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    await Promise.all([games(b, 360, 640), games(b, 412, 892), games(b, 1440, 810), safeTop(b, 412, 892)]);
+    await Promise.all([games(b, 360, 640), games(b, 412, 892), games(b, 1440, 810), safeTop(b, 412, 892), kicker(b, 2, 0), kicker(b, 2, 1), kicker(b, 2, 2)]);
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   console.log(fail ? fail + ' problem(s)' : 'all good'); process.exit(fail ? 1 : 0);
 })();

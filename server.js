@@ -1,11 +1,11 @@
-// Parlor server (Riffle, Nona, Radix) (no dependencies). Stores one small JSON file per profile code in ./data
+// Parlor server (Riffle, Kicker, Nona, Radix) (no dependencies). Stores one small JSON file per profile code in ./data
 // and keeps an in-memory index for the monthly XP leaderboard, unique usernames and month-end prizes.
 // Deploy:  put server.js + parlor.html in /var/www/riffle, then:  PORT=3301 pm2 restart riffle --update-env
 // nginx proxies riffle.voicu.fun -> 127.0.0.1:3301 (with X-Forwarded-For).
 // Note: scores are reported by the game itself, so the leaderboard is trust-based (fine for friends).
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = process.env.PORT || 3301, DIR = path.join(__dirname, 'data'), MAX = 300000, CAP = 2000;
-const PRIZES = { riffle: [50000, 25000, 15000, 10000, 5000], nona: [25000, 15000, 10000, 6000, 3000], radix: [10000, 6000, 4000, 2500, 1500] };
+const PRIZES = { riffle: [50000, 25000, 15000, 10000, 5000], kicker: [25000, 15000, 10000, 6000, 3000], nona: [25000, 15000, 10000, 6000, 3000], radix: [10000, 6000, 4000, 2500, 1500] };
 const GAMES = Object.keys(PRIZES), isGame = g => GAMES.includes(g);
 fs.mkdirSync(DIR, { recursive: true });
 

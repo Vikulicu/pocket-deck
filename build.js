@@ -2,7 +2,10 @@
 const fs = require('fs'), path = require('path');
 const at = p => path.join(__dirname, p), read = p => fs.readFileSync(at(p), 'utf8').replace(/\r\n/g, '\n');
 const games = {};
-for (const f of fs.readdirSync(at('src/games')).sort()) if (f.endsWith('.html')) games[f.slice(0, -5)] = read('src/games/' + f);
+for (const f of fs.readdirSync(at('src/games')).sort()) if (f.endsWith('.html')) {
+  const id = f.slice(0, -5), eng = 'src/games/' + id + '.engine.js'; // optional: rules kept apart so tests can load them
+  games[id] = read('src/games/' + f); if (fs.existsSync(at(eng))) games[id] = games[id].replace('/*__ENGINE__*/', () => read(eng));
+}
 const icons = {}; let kb = 0;
 for (const f of fs.readdirSync(at('src/icons')).sort()) if (f.endsWith('.webp')) { icons[f.slice(0, -5)] = 'data:image/webp;base64,' + fs.readFileSync(at('src/icons/' + f)).toString('base64'); kb += icons[f.slice(0, -5)].length / 1024; }
 if (kb > 700) throw Error('icons are ' + Math.round(kb) + ' KB, keep them under 700');

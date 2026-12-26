@@ -108,12 +108,13 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 const GAMES=/*__GAMES__*/;
 window.ICONS=/*__ICONS__*/; /* rendered by tools/render-icons.js; the games read these from the shell */
 const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+ICONS[n]+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
-const SK={riffle:'riffle-1',nona:'nona_v2',radix:'radix_quiet_dark_v1'};
+const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1'};
 const META=[
  {id:'riffle',name:'Riffle',sub:'Blackjack',bg:'#0b0b0d',acc:'#f6c86a'},
+ {id:'kicker',name:'Kicker',sub:'Poker',bg:'#1d0f1a',acc:'#f6c86a'},
  {id:'nona',name:'Nona',sub:'Sudoku',bg:'#10201b',acc:'#6ee7b7'},
  {id:'radix',name:'Radix',sub:'Mental math',bg:'#17171b',acc:'#e8e8e8'}];
-const PRIZES={riffle:[50000,25000,15000,10000,5000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500]};
+const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500]};
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),fmt=n=>Math.round(+n||0).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -179,13 +180,13 @@ function closeSheet(){const s=$('sheet'),sh=$('sh');if(s.hidden)return;const id=
 $('sheet').addEventListener('click',e=>{if(e.target.id=='sheet')closeSheet()});
 /* ---------- profile sheet ---------- */
 let avTab='riffle';
-const GN={riffle:'Riffle',nona:'Nona',radix:'Radix'};
+const GN={riffle:'Riffle',kicker:'Kicker',nona:'Nona',radix:'Radix'};
 function profHtml(){const can=P.nm!==mkey(),n=new Date(),nx=new Date(n.getFullYear(),n.getMonth()+1,1).toLocaleDateString('en',{month:'long',day:'numeric'});
  const list=CAT.filter(a=>a.g==avTab);
  let h='<div class="card who">'+avHtml(P.av,72)+'<div style="min-width:0"><b>'+esc(P.name)+'</b><small>'+(P.acct?'Account · ':'')+P.unlocked.length+' of '+CAT.length+' avatars</small></div></div>'
  +'<h3>Username</h3><input class="inp" id="nm" maxlength="16" value="'+esc(P.name)+'"'+(can?'':' disabled')+' autocomplete="off" autocapitalize="none">'
  +'<div class="cnt" style="text-align:left">'+(can?'3 to 16 letters, numbers, _ . - · changeable once a month':'Changed this month · next change on '+nx)+'</div><div class="msg">'+esc(nMsg)+'</div>'+(can?'<button class="sbt p" data-act="savename">Save name</button>':'')
- +'<h3>Avatar</h3><div class="tabs">'+Object.keys(GN).map(g=>'<button class="tab'+(avTab==g?' on':'')+'" data-tab="'+g+'">'+GN[g]+'</button>').join('')+'</div>'
+ +'<h3>Avatar</h3><div class="tabs">'+Object.keys(GN).filter(g=>CAT.some(a=>a.g==g)).map(g=>'<button class="tab'+(avTab==g?' on':'')+'" data-tab="'+g+'">'+GN[g]+'</button>').join('')+'</div>'
  +'<div class="cnt" style="margin-bottom:10px">Locked avatars are won or bought inside '+GN[avTab]+'</div><div class="ag">'
  +list.map(a=>{const o=P.unlocked.includes(a.id);return'<button class="ac'+(P.av==a.id?' on':'')+(o?'':' lock')+'" data-av="'+a.id+'">'+avHtml(a.id,56)+'<span>'+esc(a.name)+'</span><small>'+(o?a.rar:'Locked')+'</small></button>'}).join('')+'</div>'
  +'<h3>Account</h3>'+accHtml()+'<h3>Sync</h3>'
@@ -298,6 +299,7 @@ let pos=0;
 /* deck art: rendered objects laid out as [icon, centre x%, centre y%, width%, rotation] */
 const scene=(glow,items)=>'<div class="scene" style="--g:'+glow+'">'+items.map(o=>'<img src="'+ICONS[o[0]]+'" alt="" draggable="false" style="left:'+o[1]+'%;top:'+o[2]+'%;width:'+o[3]+'%;rotate:'+(o[4]||0)+'deg">').join('')+'</div>';
 const art={riffle:scene('#3a2a5c',[['cardace',34,37,62,-10],['cardjack',65,38,62,9],['chip5',24,65,28,-8],['chip100',50,69,32,0],['chip50',77,65,28,8]]),
+ kicker:scene('#5a1f42',[['cardking',33,36,60,-10],['cardqueen',64,37,60,9],['chip50',27,67,30,-6],['dealer',55,71,27,4],['chip5',79,65,27,8]]),
  nona:scene('#12503f',[['board',50,42,78]]),
  radix:scene('#3b2f78',[['abacus',50,42,80]])};
 function buildDeck(){$('deck').innerHTML=META.map(m=>'<div class="dc" data-i="'+META.indexOf(m)+'"><div class="art">'+art[m.id]+'</div><span class="st"></span><span class="live" hidden>Open</span><div class="cap"><h2>'+m.name+'</h2><small>'+m.sub+'</small></div></div>').join('');
