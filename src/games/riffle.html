@@ -460,7 +460,7 @@ function lbHtml(d){const row=r=>'<div class="lbr'+(r.me?' me':'')+'"><span class
  if(d.me)h+='<div class="cnt">…</div>'+row(d.me);return h}
 function lbLoad(){PB.lb(d=>{if(cur=='prof'&&$('lbx'))$('lbx').innerHTML=lbHtml(d)})}
 async function claim(){}
-const ownAv=i=>ownAv(i)||PB.has('riffle:'+i);
+const ownAv=i=>S.own.av.includes(i)||PB.has('riffle:'+i);
 function buyAv(i){const a=AV[i];
  if(ownAv(i)){PB.equip('riffle:'+i);go('avs');return}
  if(!a[2]){toast('This one only drops from cases');return}

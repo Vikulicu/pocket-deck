@@ -1792,11 +1792,11 @@ function renderSheet(name){
         () => { state.casesOwned.standard = (state.casesOwned.standard||0)+1; toast("+1 Standard Case"); }
       ];
       document.getElementById("btn-spin").addEventListener("click", e => {
-        e.currentTarget.disabled = true;
+        const btn = e.currentTarget; btn.disabled = true;
         const idx = Math.floor(Math.random()*6);
         document.getElementById("wheel-svg").style.transform = `rotate(${360*5 + (360 - (idx*60+30))}deg)`;
         state.spinDate = getTodayKey();
-        setTimeout(() => { prizes[idx](); saveState(); updateTopBar(); spawnConfetti(22); e.currentTarget.textContent = "Come back tomorrow"; }, 4250);
+        setTimeout(() => { prizes[idx](); saveState(); updateTopBar(); spawnConfetti(22); btn.textContent = "Come back tomorrow"; }, 4250);
       });
     }
   } else if(name === "customize"){
