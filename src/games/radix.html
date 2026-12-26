@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Radix — a quiet, minimalist mental arithmetic speed drill.">
+<title>Radix</title>
+<style>
+:root{
+  --bg:#000;
+  --panel:#121212;
+  --sheet:#232327;
+  --card-bg:#333337;
+  --row:#2c2c30;
+  --ghost:rgba(255,255,255,.09);
+  --ghost-press:rgba(255,255,255,.18);
+  --fg:#f4f4f4;
+  --mut:#8b8f94;
+  --gold:#f6c86a;
+  --mint:#6ee7b7;
+  --win:#8ee6b8;
+  --red:#f0453f;
+  --handle:#5a5a62;
+  --ease:cubic-bezier(.2,1,.3,1);
+  --ease-deal:cubic-bezier(.16,1,.3,1);
+  --ease-exit:cubic-bezier(.5,0,.9,.4);
+  --ease-spring:cubic-bezier(.34,1.36,.64,1);
+  --accent:var(--mint);
+  --accent-soft:rgba(110,231,183,.16);
+  --ring-glow:rgba(110,231,183,.18);
+  color-scheme:dark;
+}
+[data-theme="frost"]{--accent:#93c5fd;--accent-soft:rgba(147,197,253,.16);--ring-glow:rgba(147,197,253,.18)}
+[data-theme="amber"]{--accent:#f6c86a;--accent-soft:rgba(246,200,106,.16);--ring-glow:rgba(246,200,106,.18)}
+[data-theme="sage"]{--accent:#a7f3d0;--accent-soft:rgba(167,243,208,.15);--ring-glow:rgba(167,243,208,.16)}
+[data-theme="slate"]{--accent:#cbd5e1;--accent-soft:rgba(203,213,225,.14);--ring-glow:rgba(203,213,225,.16)}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{
+  height:100%;
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  overflow:hidden;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none;padding:0}
+input{font:inherit;color:inherit;border:0;outline:0}
+[hidden]{display:none!important}
+
+/* Shell */
+#app{
+  height:100%;
+  max-width:520px;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  container-type:size;
+  overflow:hidden;
+  position:relative;
+  background:var(--bg);
+  padding:
+    env(safe-area-inset-top,0px)
+    env(safe-area-inset-right,0px)
+    env(safe-area-inset-bottom,0px)
+    env(safe-area-inset-left,0px);
+}
+
+/* Top Bar */
+.top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  padding:clamp(12px,2.2cqh,20px) clamp(16px,4.5cqw,22px) 0;
+  flex-shrink:0;
+  position:relative;
+  z-index:5;
+}
+.top-left{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  min-width:50px;
+}
+.icon-btn{
+  width:50px;
+  height:50px;
+  border-radius:50%;
+  background:var(--ghost);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  transition:transform .22s var(--ease-spring),opacity .28s var(--ease),background .18s var(--ease);
+}
+.icon-btn:active{transform:scale(.9);background:var(--ghost-press)}
+.icon-btn svg{display:block;pointer-events:none}
+
+.ring-svg{
+  position:absolute;
+  inset:0;
+  width:50px;
+  height:50px;
+  transform:rotate(-90deg);
+}
+.ring-track{fill:none;stroke:rgba(255,255,255,.12);stroke-width:3}
+.ring-prog{
+  fill:none;
+  stroke:var(--accent);
+  stroke-width:3;
+  stroke-linecap:round;
+  transition:stroke .35s var(--ease);
+}
+.ring-prog.level-mode{transition:stroke-dashoffset .8s var(--ease),stroke .35s var(--ease)}
+.ring-prog.low-pulse{animation:ringPulse .85s ease-in-out infinite}
+@keyframes ringPulse{
+  0%,100%{opacity:1}
+  50%{opacity:.45}
+}
+.ring-label{
+  font-size:13px;
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.2px;
+  color:var(--fg);
+  position:relative;
+  z-index:1;
+}
+
+.pause-btn{
+  width:48px;
+  height:48px;
+  opacity:0;
+  transform:translateY(-8px) scale(.55);
+  pointer-events:none;
+  transition:opacity .28s var(--ease),transform .34s var(--ease-spring),background .18s var(--ease);
+}
+.pause-btn.show{
+  opacity:1;
+  transform:translateY(0) scale(1);
+  pointer-events:auto;
+}
+.pause-btn.gone{
+  width:0;
+  height:0;
+  opacity:0;
+  transform:scale(.5);
+  pointer-events:none;
+}
+
+.score-wrap{
+  height:50px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:1;
+  position:relative;
+}
+#scoreDisplay{
+  font-size:22px;
+  font-weight:400;
+  letter-spacing:.5px;
+  font-variant-numeric:tabular-nums;
+  color:var(--fg);
+  transition:color .7s var(--ease),opacity .28s var(--ease);
+  transform-origin:center;
+}
+#scoreDisplay.muted{color:var(--mut)}
+#scoreDisplay.flash{color:var(--win)}
+#plusOneLayer{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:0;
+  height:0;
+  pointer-events:none;
+}
+.plus-one{
+  position:absolute;
+  left:22px;
+  top:-12px;
+  font-size:13px;
+  font-weight:500;
+  color:var(--win);
+  white-space:nowrap;
+}
+
+/* Stage */
+.stage{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:0 clamp(14px,4cqw,22px);
+  position:relative;
+  min-height:0;
+  z-index:2;
+}
+.ambient-halo{
+  position:absolute;
+  width:clamp(190px,46cqw,270px);
+  aspect-ratio:1;
+  border-radius:50%;
+  outline:1px solid var(--ring-glow);
+  opacity:.35;
+  pointer-events:none;
+  animation:ambientBreath 4.2s ease-in-out infinite;
+  transition:opacity .4s var(--ease),transform .5s var(--ease);
+}
+.ambient-halo.dim{opacity:0;transform:scale(.85)}
+@keyframes ambientBreath{
+  0%,100%{transform:scale(.95);opacity:.22}
+  50%{transform:scale(1.06);opacity:.48}
+}
+.stage-ripple{
+  position:absolute;
+  width:clamp(130px,36cqw,210px);
+  aspect-ratio:1;
+  border-radius:50%;
+  outline:2px solid var(--accent);
+  pointer-events:none;
+  opacity:0;
+}
+
+/* Idle Brand View */
+#idleHero{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(8px,1.6cqh,14px);
+  position:relative;
+  z-index:1;
+  transition:opacity .28s var(--ease),transform .34s var(--ease);
+}
+#idleHero.hide{
+  opacity:0;
+  transform:scale(.94) translateY(-8px);
+  pointer-events:none;
+}
+.brand-emblem{
+  width:clamp(54px,9.5cqh,76px);
+  height:clamp(54px,9.5cqh,76px);
+  display:block;
+}
+.brand-path{
+  fill:none;
+  stroke:var(--fg);
+  stroke-width:2.4;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.brand-dot{fill:var(--accent)}
+#stageWord{
+  font-size:clamp(34px,7.5cqh,60px);
+  font-weight:300;
+  line-height:1.1;
+  letter-spacing:-.5px;
+  color:var(--fg);
+  text-align:center;
+}
+
+/* Active Equation Conveyor */
+#eqStage{
+  position:relative;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:clamp(112px,19cqh,168px);
+  --eq-fs:clamp(38px,10cqw,58px);
+  z-index:2;
+}
+.eq-line{
+  display:inline-flex;
+  align-items:baseline;
+  justify-content:center;
+  gap:.22em;
+  font-weight:300;
+  line-height:1.1;
+  letter-spacing:-.5px;
+  font-variant-numeric:tabular-nums;
+  color:var(--fg);
+  flex-wrap:wrap;
+  row-gap:.08em;
+  max-width:100%;
+  font-size:var(--eq-fs);
+  will-change:transform,opacity;
+}
+.eq-line.clone{
+  position:absolute;
+  left:0;
+  right:0;
+  top:50%;
+  width:100%;
+  transform:translateY(-50%);
+  pointer-events:none;
+}
+.eq-line.num-wide{font-weight:400;letter-spacing:-.8px}
+.eq-op-eq{color:var(--mut);font-weight:200}
+.eq-ans{
+  display:inline-flex;
+  align-items:baseline;
+  min-width:1.15ch;
+  justify-content:flex-start;
+}
+.eq-ans.empty::after{
+  content:"_";
+  color:rgba(255,255,255,.22);
+  font-weight:200;
+}
+.eq-ans.win-tint{color:var(--win)}
+.eq-ans.err-tint{color:var(--red)}
+.digit-span{
+  display:inline-block;
+  will-change:transform,opacity;
+}
+
+/* Mid Meta */
+#mid{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+  min-height:clamp(54px,8.8cqh,74px);
+  padding:0 20px clamp(10px,1.8cqh,16px);
+  flex-shrink:0;
+  z-index:3;
+}
+#bestLine{
+  font-size:19px;
+  font-weight:400;
+  color:var(--mut);
+  font-variant-numeric:tabular-nums;
+}
+#cfgHint{
+  font-size:13px;
+  color:var(--mut);
+  letter-spacing:.25px;
+  transition:opacity .25s var(--ease);
+}
+.streak-wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:5px;
+  opacity:0;
+  transform:translateY(6px) scale(.94);
+  transition:opacity .3s var(--ease),transform .32s var(--ease);
+  pointer-events:none;
+}
+.streak-wrap.show{opacity:1;transform:translateY(0) scale(1)}
+.streak-label{
+  font-size:13px;
+  color:var(--mut);
+  font-variant-numeric:tabular-nums;
+}
+.streak-label.gold{color:var(--gold)}
+.streak-bar{
+  width:104px;
+  height:5px;
+  border-radius:99px;
+  background:#2f2f33;
+  overflow:hidden;
+}
+.streak-fill{
+  height:100%;
+  width:0%;
+  border-radius:99px;
+  background:var(--accent);
+  transition:width .42s var(--ease),background .3s var(--ease);
+}
+.streak-fill.gold{background:linear-gradient(90deg,#f6e27a,#f5a35c)}
+
+/* Fixed-Height Curved Bottom Panel */
+#panel{
+  height:clamp(330px,48cqh,436px);
+  flex-shrink:0;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:4;
+}
+#panel::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:var(--panel);
+  border-radius:90px 90px 0 0 / 70px 70px 0 0;
+  z-index:0;
+}
+.panel-layer{
+  position:absolute;
+  inset:0;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:clamp(22px,3.6cqh,34px) 18px clamp(16px,2.8cqh,26px);
+  opacity:0;
+  transform:scale(.94) translateY(8px);
+  pointer-events:none;
+  transition:opacity .3s var(--ease),transform .38s var(--ease);
+}
+.panel-layer.active{
+  opacity:1;
+  transform:scale(1) translateY(0);
+  pointer-events:auto;
+}
+
+/* Pills */
+.pill{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  border-radius:30px;
+  padding:14px 28px;
+  font-size:17px;
+  font-weight:400;
+  min-height:48px;
+  transition:transform .2s var(--ease-spring),opacity .22s var(--ease),background .18s var(--ease);
+}
+.pill:active{transform:scale(.94)}
+.pill-primary{background:#e8e8e8;color:#111;padding:14px 44px}
+.pill-secondary{background:var(--row);color:var(--fg)}
+.pill-danger{background:rgba(240,69,63,.16);color:var(--red)}
+.pill-sm{padding:11px 22px;font-size:15px;min-height:44px}
+
+/* Sliding Segmented Control */
+.seg{
+  position:relative;
+  display:flex;
+  background:var(--row);
+  padding:3px;
+  border-radius:28px;
+  width:100%;
+  isolation:isolate;
+}
+.seg-thumb{
+  position:absolute;
+  top:3px;
+  bottom:3px;
+  left:3px;
+  width:40px;
+  border-radius:24px;
+  background:#4a4a50;
+  z-index:0;
+  transition:transform 320ms var(--ease),width 320ms var(--ease);
+  pointer-events:none;
+}
+.seg button{
+  position:relative;
+  z-index:1;
+  flex:1;
+  min-height:42px;
+  padding:0 10px;
+  border-radius:24px;
+  font-size:14px;
+  color:var(--mut);
+  transition:color .22s var(--ease);
+  white-space:nowrap;
+}
+.seg button.active{color:var(--fg)}
+
+.idle-actions{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:18px;
+  width:100%;
+  max-width:296px;
+}
+
+/* 3x4 Circular Keypad */
+.keypad{
+  display:grid;
+  grid-template-columns:repeat(3,auto);
+  gap:clamp(10px,2cqh,15px) clamp(16px,5cqw,26px);
+  justify-content:center;
+  align-items:center;
+  transition:opacity .28s var(--ease),filter .28s var(--ease);
+}
+.keypad.dimmed{opacity:.2;pointer-events:none}
+.key{
+  width:clamp(54px,min(20cqw,9.6cqh),74px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:var(--ghost);
+  color:var(--fg);
+  font-size:clamp(23px,4cqh,29px);
+  font-weight:300;
+  font-variant-numeric:tabular-nums;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  overflow:hidden;
+  transition:transform .24s var(--ease-spring),background .16s var(--ease),opacity .22s var(--ease);
+  touch-action:manipulation;
+}
+.key.down{transform:scale(.88);background:var(--ghost-press)}
+.key-ripple{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:rgba(255,255,255,.22);
+  pointer-events:none;
+  transform:scale(0);
+  opacity:0;
+}
+.key-spacer{
+  width:clamp(54px,min(20cqw,9.6cqh),74px);
+  aspect-ratio:1;
+  pointer-events:none;
+}
+.key.key-sign.active{
+  outline:2px solid var(--accent);
+  color:var(--accent);
+}
+.key svg{pointer-events:none}
+
+/* Paused Overlay inside fixed panel */
+#panelPaused{
+  gap:12px;
+}
+.paused-actions{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  max-width:240px;
+}
+.paused-actions .pill{width:100%}
+
+/* Toast */
+#toast{
+  position:fixed;
+  top:calc(env(safe-area-inset-top,0px) + 14px);
+  left:50%;
+  transform:translate(-50%,-20px);
+  background:#2f2f34;
+  color:var(--fg);
+  padding:10px 18px;
+  border-radius:30px;
+  font-size:14px;
+  letter-spacing:.2px;
+  z-index:120;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .26s var(--ease),transform .34s var(--ease);
+  white-space:nowrap;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Confetti */
+#confettiLayer{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
+.confetti-bit{position:absolute;width:7px;height:7px;border-radius:2px}
+
+/* Bottom Sheets */
+.sheet-overlay{
+  position:fixed;
+  inset:0;
+  z-index:80;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .28s var(--ease);
+}
+.sheet-overlay.open{pointer-events:auto;opacity:1}
+.sheet-backdrop{
+  position:absolute;
+  inset:0;
+  background:rgba(0,0,0,.55);
+  transition:opacity .28s var(--ease);
+}
+.sheet{
+  position:relative;
+  width:100%;
+  max-width:520px;
+  height:93%;
+  background:var(--sheet);
+  border-radius:36px 36px 0 0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  transform:translateY(100%);
+  transition:transform .42s var(--ease);
+  will-change:transform;
+}
+.sheet-overlay.open .sheet{transform:translateY(0)}
+.sheet-overlay.closing .sheet{transition:transform .29s var(--ease-exit)}
+.sheet.dragging{transition:none}
+.sheet-handle-area{
+  height:34px;
+  flex-shrink:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  touch-action:none;
+  cursor:grab;
+}
+.sheet-handle{width:46px;height:5px;border-radius:99px;background:var(--handle)}
+.sheet-header{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  padding:2px 20px 14px;
+  flex-shrink:0;
+}
+.sheet-back{
+  position:absolute;
+  left:14px;
+  top:50%;
+  transform:translateY(-56%);
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--fg);
+  font-size:28px;
+  font-weight:300;
+  transition:background .18s var(--ease);
+}
+.sheet-back:active{background:var(--ghost)}
+.sheet-title{font-size:22px;font-weight:400;color:var(--fg);margin:0}
+.sheet-body{
+  flex:1;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:4px 18px calc(env(safe-area-inset-bottom,0px) + 28px);
+  -webkit-overflow-scrolling:touch;
+}
+
+/* Menu Tiles */
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:6px}
+.menu-tile{
+  background:var(--card-bg);
+  border-radius:26px;
+  padding:24px 16px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  text-align:center;
+  min-height:132px;
+  transition:transform .2s var(--ease-spring),background .18s var(--ease);
+}
+.menu-tile:active{transform:scale(.95);background:#3d3d42}
+.menu-tile-label{font-size:17px;font-weight:400;color:var(--fg)}
+.menu-tile-sub{font-size:13px;color:var(--mut)}
+
+/* Settings */
+.sec-label{
+  font-size:12px;
+  font-weight:600;
+  color:var(--mut);
+  letter-spacing:.6px;
+  text-transform:uppercase;
+  margin:18px 6px 8px;
+}
+.sec-label:first-child{margin-top:4px}
+.ops-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.op-pill{
+  min-height:48px;
+  border-radius:22px;
+  background:var(--row);
+  color:var(--mut);
+  font-size:22px;
+  font-weight:300;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transition:background .2s var(--ease),color .2s var(--ease),transform .18s var(--ease-spring);
+}
+.op-pill.active{background:#4a4a50;color:var(--fg);outline:2px solid var(--accent)}
+.op-pill:active{transform:scale(.94)}
+.stepper-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.stepper-card{
+  background:var(--row);
+  border-radius:20px;
+  padding:10px 10px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+}
+.stepper-meta{display:flex;flex-direction:column;align-items:center;flex:1}
+.stepper-meta span:first-child{font-size:11px;color:var(--mut)}
+.stepper-meta span:last-child{font-size:15px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.step-btn{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  background:rgba(255,255,255,.08);
+  color:var(--fg);
+  font-size:18px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.step-btn:active{background:rgba(255,255,255,.16)}
+
+/* Rows */
+.list-row{
+  background:var(--row);
+  border-radius:22px;
+  padding:14px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:8px;
+  width:100%;
+  text-align:left;
+}
+.list-row.me{outline:2px solid var(--accent)}
+.row-avatar{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:var(--card-bg);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  font-size:15px;
+  color:var(--fg);
+}
+.row-main{flex:1;min-width:0}
+.row-title{font-size:16px;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-sub{font-size:13px;color:var(--mut);margin-top:2px}
+.row-val{font-size:16px;font-weight:500;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row-val.plain{color:var(--fg)}
+
+/* Results */
+.res-hero{display:flex;flex-direction:column;align-items:center;padding:4px 0 12px;text-align:center}
+.res-label{font-size:15px;color:var(--mut);margin-bottom:2px}
+.res-label.pb{color:var(--gold)}
+.res-score{font-size:clamp(54px,13cqh,76px);font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums}
+.reward-row{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0}
+.reward-item{display:inline-flex;align-items:center;gap:6px;font-size:16px;color:var(--gold);font-variant-numeric:tabular-nums}
+.reward-item.xp{color:var(--fg)}
+
+/* 3-Chevron XP Marker */
+.xp-chevrons{
+  display:inline-flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  width:14px;
+  height:18px;
+  animation:xpJiggle 2.8s ease-in-out infinite;
+}
+.xp-chevrons svg{
+  width:12px;
+  height:6px;
+  margin:-1px 0;
+  stroke:#cfd2d8;
+  stroke-width:1.8;
+  fill:none;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  opacity:.3;
+}
+.xp-chevrons svg:nth-child(3){animation:chevPulse 2.8s ease-in-out infinite 0s}
+.xp-chevrons svg:nth-child(2){animation:chevPulse 2.8s ease-in-out infinite .28s}
+.xp-chevrons svg:nth-child(1){animation:chevPulse 2.8s ease-in-out infinite .56s}
+@keyframes chevPulse{0%,100%{opacity:.28}35%{opacity:1}70%{opacity:.32}}
+@keyframes xpJiggle{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+
+.xp-bar-wrap{width:100%;max-width:310px;margin:2px auto 12px}
+.xp-bar-track{height:10px;border-radius:99px;background:#2f2f33;overflow:hidden}
+.xp-bar-fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#f6e27a,#f5a35c);transition:width .75s var(--ease)}
+.xp-bar-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat-card{background:var(--card-bg);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.stat-card-label{font-size:13px;color:var(--mut)}
+.stat-card-val{font-size:24px;font-weight:300;font-variant-numeric:tabular-nums;color:var(--fg)}
+
+.op-break-row{background:var(--row);border-radius:20px;padding:12px 14px;margin-bottom:8px}
+.op-break-head{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.op-break-track{height:6px;border-radius:99px;background:#1f1f23;overflow:hidden}
+.op-break-fill{height:100%;width:0%;border-radius:99px;background:var(--accent);transition:width .65s var(--ease)}
+
+.spark-card{background:var(--row);border-radius:22px;padding:14px 14px 10px;margin-bottom:14px}
+.spark-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut);margin-bottom:8px}
+.spark-svg{width:100%;height:88px;display:block;overflow:visible}
+.spark-svg.tall{height:122px}
+.spark-pill{font-size:12px;color:var(--fg);background:var(--card-bg);padding:4px 10px;border-radius:16px;font-variant-numeric:tabular-nums}
+
+.res-actions{display:flex;gap:10px;margin-top:14px}
+.res-actions .pill{flex:1}
+
+/* Profile */
+.profile-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 14px}
+.medal-circle{width:88px;height:88px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-variant-numeric:tabular-nums}
+.medal-circle .m-lvl{font-size:30px;font-weight:300;line-height:1}
+.medal-circle .m-sub{font-size:11px;letter-spacing:.4px;opacity:.88;margin-top:2px}
+.name-row{display:flex;gap:8px;width:100%;margin-top:4px}
+.name-input{flex:1;background:var(--row);border-radius:20px;padding:12px 16px;font-size:15px;color:var(--fg);min-height:48px}
+.avatar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.avatar-card{background:var(--row);border-radius:22px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:108px;transition:transform .18s var(--ease-spring),opacity .2s var(--ease)}
+.avatar-card.selected{outline:2px solid var(--accent)}
+.avatar-card.locked{opacity:.52}
+.avatar-card:active{transform:scale(.95)}
+.avatar-rarity{font-size:11px;color:var(--mut)}
+.avatar-rarity.rare{color:var(--mint)}
+.avatar-rarity.epic{color:var(--gold)}
+.medals-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.medal-mini{background:var(--row);border-radius:18px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:.45}
+.medal-mini.earned{opacity:1}
+.medal-dot{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;color:#fff}
+.medal-mini span{font-size:11px;color:var(--mut)}
+
+.verify-card{
+  background:var(--card-bg);
+  border-radius:20px;
+  padding:12px 14px;
+  margin-top:6px;
+  margin-bottom:10px;
+  font-size:13px;
+  color:var(--fg);
+  font-variant-numeric:tabular-nums;
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
+
+.lb-row{display:flex;align-items:center;gap:12px;background:var(--row,#2c2c30);border-radius:20px;padding:10px 14px;margin-bottom:8px}
+.lb-row.me{outline:2px solid var(--win,#6ee7b7)}
+.lb-rk{width:24px;text-align:center;color:var(--mut)}
+.lb-nm{flex:1;min-width:0;text-align:left}.lb-nm b{display:block;font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb-nm small{color:var(--mut);font-size:12px}
+.lb-xp{color:var(--gold);font-size:15px}
+.lb-note{text-align:center;color:var(--mut);font-size:13px;padding:14px 6px}
+.lb-prz{display:flex;justify-content:space-between;gap:6px;margin:2px 0 12px;font-size:12px;color:var(--mut)}.lb-prz span{flex:1;text-align:center;background:var(--row,#2c2c30);border-radius:14px;padding:7px 0}.lb-prz b{color:var(--gold);font-weight:500}
+.eq-expr,.eq-tail{white-space:nowrap}
+.eq-tail{display:inline-flex;align-items:baseline;gap:.22em}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- TOP BAR -->
+  <header class="top" id="topBar">
+    <div class="top-left">
+      <button id="ringBtn" class="icon-btn" type="button" aria-label="Level and progress">
+        <svg class="ring-svg" viewBox="0 0 50 50" aria-hidden="true">
+          <circle class="ring-track" cx="25" cy="25" r="22"></circle>
+          <circle id="ringProg" class="ring-prog level-mode" cx="25" cy="25" r="22" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle>
+        </svg>
+        <span id="ringLabel" class="ring-label">1</span>
+      </button>
+      <button id="pauseBtn" class="icon-btn pause-btn" type="button" aria-label="Pause or resume">
+        <svg id="pauseIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="8" y2="18"></line>
+          <line x1="16" y1="6" x2="16" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="score-wrap">
+      <div id="scoreDisplay" class="muted" aria-live="polite">Radix</div>
+      <div id="plusOneLayer" aria-hidden="true"></div>
+    </div>
+
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="Open menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="7.5" cy="7.5" r="2.2"></circle>
+        <circle cx="16.5" cy="7.5" r="2.2"></circle>
+        <circle cx="7.5" cy="16.5" r="2.2"></circle>
+        <circle cx="16.5" cy="16.5" r="2.2"></circle>
+      </svg>
+    </button>
+  </header>
+
+  <!-- CENTER STAGE -->
+  <main class="stage">
+    <div id="ambientHalo" class="ambient-halo" aria-hidden="true"></div>
+    <div id="stageRipple" class="stage-ripple" aria-hidden="true"></div>
+
+    <!-- Idle Emblem & Wordmark -->
+    <div id="idleHero">
+      <svg id="brandEmblem" class="brand-emblem" viewBox="0 0 72 72" aria-hidden="true">
+        <path id="brandPath" class="brand-path" d="M12 40 L20 40 L29 58 L41 18 L60 18"></path>
+        <circle class="brand-dot" cx="55" cy="44" r="3.2"></circle>
+      </svg>
+      <div id="stageWord">Radix</div>
+    </div>
+
+    <!-- Active Equation Conveyor -->
+    <div id="eqStage" hidden>
+      <div id="eqLive" class="eq-line" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <!-- MID STATUS -->
+  <div id="mid">
+    <div id="bestLine">Best 0</div>
+    <div id="cfgHint"></div>
+    <div id="streakWrap" class="streak-wrap" aria-hidden="true">
+      <div id="streakLabel" class="streak-label">2 streak</div>
+      <div class="streak-bar"><div id="streakFill" class="streak-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- FIXED-HEIGHT CURVED CONTROL PANEL -->
+  <section id="panel" aria-label="Controls">
+    <!-- Idle Controls -->
+    <div id="panelIdle" class="panel-layer active">
+      <div class="idle-actions">
+        <button id="startBtn" class="pill pill-primary" type="button">Start</button>
+        <div id="quickDurSeg" class="seg" role="group" aria-label="Duration">
+          <div class="seg-thumb"></div>
+          <button type="button" data-dur="30">30s</button>
+          <button type="button" data-dur="60">60s</button>
+          <button type="button" data-dur="120">120s</button>
+          <button type="button" data-dur="300">300s</button>
+        </div>
+        <button id="idleSettingsBtn" class="pill pill-secondary pill-sm" type="button">Settings</button>
+      </div>
+    </div>
+
+    <!-- Playing Keypad -->
+    <div id="panelPlay" class="panel-layer">
+      <div id="keypad" class="keypad" role="group" aria-label="Numeric keypad"></div>
+    </div>
+
+    <!-- Paused Overlay -->
+    <div id="panelPaused" class="panel-layer">
+      <div class="paused-actions">
+        <button id="resumeBtn" class="pill pill-primary" type="button">Resume</button>
+        <button id="endRunBtn" class="pill pill-secondary" type="button">End</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="confettiLayer" aria-hidden="true"></div>
+
+<!-- DRAGGABLE BOTTOM SHEET -->
+<div id="sheetOverlay" class="sheet-overlay" hidden>
+  <div id="sheetBackdrop" class="sheet-backdrop"></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true">
+    <div id="sheetHandleArea" class="sheet-handle-area"><div class="sheet-handle"></div></div>
+    <div id="sheetHeader" class="sheet-header" hidden>
+      <button id="sheetBack" class="sheet-back" type="button" aria-label="Back">‹</button>
+      <h2 id="sheetTitle" class="sheet-title"></h2>
+    </div>
+    <div id="sheetBody" class="sheet-body"></div>
+  </div>
+</div>
+
+<script>
+window.PB=(function(){
+ const GAME='radix',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[];
+ const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
+ const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
+ addEventListener('message',e=>{const d=e.data;if(!d||d.p!=='parlor')return;
+  if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
+  else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
+  else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
+  else if(d.t==='lb'){lbCb&&lbCb(d.data)}
+  else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
+ return{game:GAME,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
+  avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
+  unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
+  openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
+  stats:o=>post({t:'stats',stats:o}),lb:cb=>{lbCb=cb;post({t:'lb'})},prizeDone:d=>post({t:'prizeDone',month:d.month}),on:f=>subs.push(f),hello:()=>post({t:'hello'})}
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     CONSTANTS
+     ========================================================================= */
+  const STORAGE_KEY = 'radix_quiet_dark_v1';
+  const RING_CIRC = 2 * Math.PI * 22;
+  const OPS_ORDER = ['add', 'sub', 'mul', 'div'];
+  const OP_SYMBOL = { add: '+', sub: '−', mul: '×', div: '÷' };
+  const OP_NAME = { add: 'Addition', sub: 'Subtraction', mul: 'Multiplication', div: 'Division' };
+  const DURATIONS = [30, 60, 120, 300];
+
+  const PRESETS = {
+    gentle:  { label: 'Gentle',  add: { aMin: 2, aMax: 25,  bMin: 2, bMax: 25  }, mul: { aMin: 2, aMax: 9,  bMin: 2, bMax: 25  } },
+    classic: { label: 'Classic', add: { aMin: 2, aMax: 100, bMin: 2, bMax: 100 }, mul: { aMin: 2, aMax: 12, bMin: 2, bMax: 100 } },
+    intense: { label: 'Intense', add: { aMin: 12, aMax: 250, bMin: 12, bMax: 250 }, mul: { aMin: 3, aMax: 19, bMin: 11, bMax: 120 } }
+  };
+
+  const MEDAL_TIERS = [
+    { name: 'Bronze',   minLvl: 1,  bg: 'radial-gradient(circle at 35% 30%,#d49a6a,#6e4323)' },
+    { name: 'Silver',   minLvl: 2,  bg: 'radial-gradient(circle at 35% 30%,#e2e8f0,#64748b)' },
+    { name: 'Gold',     minLvl: 3,  bg: 'radial-gradient(circle at 35% 30%,#f6e27a,#a6721e)' },
+    { name: 'Emerald',  minLvl: 5,  bg: 'radial-gradient(circle at 35% 30%,#6ee7b7,#065f46)' },
+    { name: 'Amethyst', minLvl: 8,  bg: 'radial-gradient(circle at 35% 30%,#d8b4fe,#581c87)' },
+    { name: 'Diamond',  minLvl: 12, bg: 'radial-gradient(circle at 35% 30%,#bae6fd,#0369a1)' },
+    { name: 'Obsidian', minLvl: 16, bg: 'radial-gradient(circle at 35% 30%,#52525b,#09090b)' }
+  ];
+
+  const THEMES = [
+    { id: 'dark',  name: 'Pure Dark',      cost: 0,    swatch: '#6ee7b7' },
+    { id: 'frost', name: 'Frost',          cost: 600,  swatch: '#93c5fd' },
+    { id: 'amber', name: 'Amber',          cost: 900,  swatch: '#f6c86a' },
+    { id: 'sage',  name: 'Sage',           cost: 1200, swatch: '#a7f3d0' },
+    { id: 'slate', name: 'Obsidian Slate', cost: 1600, swatch: '#cbd5e1' }
+  ];
+
+  const AVATARS = [
+    { id: 'root',    tab: 'Roots',  name: 'Radix',  rarity: 'Common', cost: 0 },
+    { id: 'ring',    tab: 'Roots',  name: 'Unit',   rarity: 'Common', cost: 0 },
+    { id: 'tri',     tab: 'Roots',  name: 'Simplex',rarity: 'Rare',   cost: 500 },
+    { id: 'orbit',   tab: 'Orbits', name: 'Pulse',  rarity: 'Common', cost: 0 },
+    { id: 'eclipse', tab: 'Orbits', name: 'Phase',  rarity: 'Rare',   cost: 750 },
+    { id: 'nova',    tab: 'Orbits', name: 'Vector', rarity: 'Epic',   cost: 1400 },
+    { id: 'delta',   tab: 'Glyphs', name: 'Delta',  rarity: 'Common', cost: 0 },
+    { id: 'sigma',   tab: 'Glyphs', name: 'Sigma',  rarity: 'Rare',   cost: 900 },
+    { id: 'inf',     tab: 'Glyphs', name: 'Lemniscate', rarity: 'Epic', cost: 1600 }
+  ];
+
+  const todayKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const monthKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+
+  function defaultState() {
+    return {
+      version: 1,
+      config: {
+        duration: 120,
+        preset: 'classic',
+        ops: { add: true, sub: true, mul: true, div: true },
+        negatives: false,
+        addRange: { ...PRESETS.classic.add },
+        mulRange: { ...PRESETS.classic.mul },
+        haptics: true
+      },
+      profile: {
+        unlockedAvatars: ['root', 'ring', 'orbit', 'delta']
+      },
+      progression: {
+        month: monthKey(),
+        xp: 0,
+        monthBest: 0,
+        monthStreak: 0,
+        coins: 10000,
+        lastDailyBonusDate: '',
+        pastMedals: []
+      },
+      styles: {
+        theme: 'dark',
+        unlockedThemes: ['dark'],
+        numWeight: 'light'
+      },
+      bestByConfig: {},
+      history: []
+    };
+  }
+
+  /* =========================================================================
+     PURE, TESTABLE MATH & GAME LOGIC
+     ========================================================================= */
+  function clampInt(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  }
+
+  function normalizeConfig(raw) {
+    const def = defaultState().config;
+    const c = (raw && typeof raw === 'object') ? raw : {};
+    const duration = DURATIONS.includes(Number(c.duration)) ? Number(c.duration) : def.duration;
+
+    const ops = { add: false, sub: false, mul: false, div: false };
+    let count = 0;
+    for (const k of OPS_ORDER) {
+      ops[k] = Boolean(c.ops && c.ops[k]);
+      if (ops[k]) count++;
+    }
+    if (count === 0) ops.add = ops.sub = ops.mul = ops.div = true;
+
+    const preset = (c.preset && (PRESETS[c.preset] || c.preset === 'custom')) ? c.preset : 'classic';
+    const ar = (c.addRange && typeof c.addRange === 'object') ? c.addRange : def.addRange;
+    const aMin = clampInt(ar.aMin, 1, 999, def.addRange.aMin);
+    const aMax = clampInt(ar.aMax, aMin, 999, Math.max(aMin, def.addRange.aMax));
+    const bMin = clampInt(ar.bMin, 1, 999, def.addRange.bMin);
+    const bMax = clampInt(ar.bMax, bMin, 999, Math.max(bMin, def.addRange.bMax));
+
+    const mr = (c.mulRange && typeof c.mulRange === 'object') ? c.mulRange : def.mulRange;
+    const maMin = clampInt(mr.aMin, 2, 99, def.mulRange.aMin);
+    const maMax = clampInt(mr.aMax, maMin, 99, Math.max(maMin, def.mulRange.aMax));
+    const mbMin = clampInt(mr.bMin, 2, 999, def.mulRange.bMin);
+    const mbMax = clampInt(mr.bMax, mbMin, 999, Math.max(mbMin, def.mulRange.bMax));
+
+    return {
+      duration,
+      preset,
+      ops,
+      negatives: Boolean(c.negatives),
+      addRange: { aMin, aMax, bMin, bMax },
+      mulRange: { aMin: maMin, aMax: maMax, bMin: mbMin, bMax: mbMax },
+      haptics: c.haptics !== false
+    };
+  }
+
+  const randInt = (min, max, rng = Math.random) => min + Math.floor(rng() * (max - min + 1));
+  const fmtSigned = n => (n < 0 ? `−${Math.abs(n)}` : String(n));
+
+  function generateProblem(cfgRaw, prev = null, rng = Math.random) {
+    const cfg = normalizeConfig(cfgRaw);
+    const enabled = OPS_ORDER.filter(k => cfg.ops[k]);
+    let op = enabled[0], left = 0, right = 0, answer = 0;
+
+    for (let attempt = 0; attempt < 6; attempt++) {
+      op = enabled[Math.floor(rng() * enabled.length)];
+      if (op === 'add') {
+        left = randInt(cfg.addRange.aMin, cfg.addRange.aMax, rng);
+        right = randInt(cfg.addRange.bMin, cfg.addRange.bMax, rng);
+        if (rng() < 0.5) [left, right] = [right, left];
+        answer = left + right;
+      } else if (op === 'sub') {
+        const a = randInt(cfg.addRange.aMin, cfg.addRange.aMax, rng);
+        const b = randInt(cfg.addRange.bMin, cfg.addRange.bMax, rng);
+        if (!cfg.negatives) {
+          left = a + b;
+          right = a;
+          answer = b;
+        } else {
+          left = a;
+          right = b;
+          answer = a - b;
+        }
+      } else if (op === 'mul') {
+        let a = randInt(cfg.mulRange.aMin, cfg.mulRange.aMax, rng);
+        let b = randInt(cfg.mulRange.bMin, cfg.mulRange.bMax, rng);
+        if (rng() < 0.5) [a, b] = [b, a];
+        if (cfg.negatives && rng() < 0.25) a = -a;
+        left = a;
+        right = b;
+        answer = a * b;
+      } else if (op === 'div') {
+        const divisor = randInt(cfg.mulRange.aMin, cfg.mulRange.aMax, rng);
+        let quotient = randInt(cfg.mulRange.bMin, cfg.mulRange.bMax, rng);
+        if (cfg.negatives && rng() < 0.25) quotient = -quotient;
+        left = divisor * quotient;
+        right = divisor;
+        answer = quotient;
+      }
+      if (!prev || prev.op !== op || prev.left !== left || prev.right !== right) break;
+    }
+
+    return {
+      op,
+      left,
+      right,
+      answer,
+      text: `${fmtSigned(left)} ${OP_SYMBOL[op]} ${fmtSigned(right)}`
+    };
+  }
+
+  function checkAnswer(typedStr, answer) {
+    if (typedStr === '' || typedStr === '-') return false;
+    return typedStr === String(answer);
+  }
+
+  function isOverLength(typedStr, answer) {
+    if (typedStr === '' || typedStr === '-') return false;
+    const target = String(answer);
+    const tDigits = typedStr.replace('-', '');
+    const aDigits = target.replace('-', '');
+    if (tDigits.length > aDigits.length) return true;
+    if (tDigits.length === aDigits.length && typedStr !== target) return true;
+    return false;
+  }
+
+  function computeRunStats(events, durationSec) {
+    const score = events.length;
+    let clean = 0, totalMs = 0, bestStreak = 0, curStreak = 0;
+    const byOp = {};
+    for (const op of OPS_ORDER) byOp[op] = { solved: 0, clean: 0, totalMs: 0, avgMs: 0, accuracy: 0 };
+    for (const e of events) {
+      if (e.clean) { clean++; curStreak++; if (curStreak > bestStreak) bestStreak = curStreak; }
+      else curStreak = 0;
+      totalMs += e.ms;
+      const b = byOp[e.op];
+      if (b) { b.solved++; if (e.clean) b.clean++; b.totalMs += e.ms; }
+    }
+    for (const op of OPS_ORDER) {
+      const b = byOp[op];
+      if (b.solved > 0) {
+        b.avgMs = b.totalMs / b.solved;
+        b.accuracy = Math.round((b.clean / b.solved) * 100);
+      }
+    }
+    return {
+      score,
+      accuracy: score > 0 ? Math.round((clean / score) * 100) : 100,
+      avgSec: score > 0 ? totalMs / score / 1000 : 0,
+      bestStreak: score > 0 ? Math.max(bestStreak, events.length ? 1 : 0) : 0,
+      durationSec,
+      byOp
+    };
+  }
+
+  function getLevelInfo(totalXp) {
+    const xp = Math.max(0, Math.floor(totalXp || 0));
+    const level = Math.floor(xp / 500) + 1;
+    const currentXp = xp % 500;
+    return { level, currentXp, pct: Math.min(100, (currentXp / 500) * 100) };
+  }
+
+  function getMedalTier(level) {
+    let tier = MEDAL_TIERS[0];
+    for (const t of MEDAL_TIERS) if (level >= t.minLvl) tier = t;
+    return tier;
+  }
+
+  function computeXpReward(stats, cfg) {
+    const durFactor = Math.max(0.7, Math.min(1.5, cfg.duration / 120));
+    const xp = Math.max(0, Math.round(stats.score * 10 * durFactor + (stats.accuracy >= 95 && stats.score >= 5 ? 25 : 0)));
+    const coins = Math.max(0, Math.round(stats.score * 5 + (stats.accuracy === 100 && stats.score >= 5 ? 40 : 0)));
+    return { xp, coins };
+  }
+
+  function configSig(cfg) {
+    return `${cfg.duration}|${cfg.preset}|${OPS_ORDER.filter(k => cfg.ops[k]).join('')}|${cfg.negatives ? 1 : 0}|${cfg.addRange.aMin}-${cfg.addRange.aMax}|${cfg.mulRange.aMin}-${cfg.mulRange.aMax}`;
+  }
+
+  function runRadixSelfTests() {
+    let passed = 0, total = 0;
+    const errors = [];
+    const ok = (cond, msg) => { total++; if (cond) passed++; else if (errors.length < 4) errors.push(msg); };
+
+    const presetKeys = Object.keys(PRESETS);
+    for (const pk of presetKeys) {
+      for (const neg of [false, true]) {
+        for (const op of OPS_ORDER) {
+          const cfg = normalizeConfig({
+            preset: pk,
+            negatives: neg,
+            ops: { add: op === 'add', sub: op === 'sub', mul: op === 'mul', div: op === 'div' },
+            addRange: PRESETS[pk].add,
+            mulRange: PRESETS[pk].mul
+          });
+          let prev = null;
+          for (let i = 0; i < 100; i++) {
+            const p = generateProblem(cfg, prev);
+            prev = p;
+            const finiteInt = Number.isInteger(p.answer) && Number.isFinite(p.answer);
+            const nonZeroDiv = p.op !== 'div' || (p.right !== 0 && p.left === p.right * p.answer);
+            const signOk = neg || p.answer >= 0;
+            ok(finiteInt && nonZeroDiv && signOk, `${pk}/${op}/${neg}: ${p.text}=${p.answer}`);
+          }
+        }
+      }
+    }
+    // 3 * 2 * 4 * 100 = 2,400 generated problems + unit checks
+    ok(checkAnswer('', 0) === false, 'empty!=0');
+    ok(checkAnswer('-', -1) === false, 'dash!=-1');
+    ok(checkAnswer('0', 0) === true, '0==0');
+    ok(checkAnswer('-12', -12) === true, '-12==-12');
+    ok(isOverLength('123', 12) === true, 'overlen 123>12');
+    ok(isOverLength('13', 12) === true, 'mismatch len 13!=12');
+    ok(isOverLength('-12', -12) === false, 'exact -12');
+    const st = computeRunStats([{ op: 'add', ms: 1000, clean: true }, { op: 'div', ms: 2000, clean: false }], 60);
+    ok(st.score === 2 && st.accuracy === 50 && Math.abs(st.avgSec - 1.5) < 0.001, 'stats');
+    ok(getMedalTier(1).name === 'Bronze' && getMedalTier(16).name === 'Obsidian', 'tiers');
+
+    return { passed, total, ok: passed === total, errors };
+  }
+
+  /* =========================================================================
+     STORAGE
+     ========================================================================= */
+  function loadState() {
+    const def = defaultState();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return def;
+      const p = JSON.parse(raw);
+      if (!p || typeof p !== 'object') return def;
+      const s = {
+        ...def, ...p,
+        config: normalizeConfig(p.config),
+        profile: { ...def.profile, ...(p.profile || {}) },
+        progression: { ...def.progression, ...(p.progression || {}) },
+        styles: { ...def.styles, ...(p.styles || {}) },
+        bestByConfig: (p.bestByConfig && typeof p.bestByConfig === 'object') ? p.bestByConfig : {},
+        history: Array.isArray(p.history) ? p.history.slice(0, 60) : []
+      };
+      const curM = monthKey();
+      if (s.progression.month !== curM) {
+        const lvl = getLevelInfo(s.progression.xp).level;
+        if (s.progression.xp > 0) {
+          s.progression.pastMedals = [{ month: s.progression.month, tier: getMedalTier(lvl).name, level: lvl }, ...(s.progression.pastMedals || [])].slice(0, 24);
+        }
+        s.progression.month = curM;
+        s.progression.xp = 0;
+        s.progression.monthBest = 0;
+        s.progression.monthStreak = 0;
+      }
+      return s;
+    } catch { return def; }
+  }
+
+  let _rt = 0;
+  function repStats() {
+    clearTimeout(_rt);
+    _rt = setTimeout(() => PB.stats({ xp: state.progression.xp, streak: state.progression.monthStreak || 0, best: state.progression.monthBest || 0, season: state.progression.month, level: getLevelInfo(state.progression.xp).level, coins: state.progression.coins }), 1200);
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    repStats();
+  }
+
+  let state = loadState();
+
+  /* =========================================================================
+     RUNTIME STATE
+     ========================================================================= */
+  let mode = 'idle'; // idle | playing | paused | results
+  let runToken = 0;
+  let rafId = 0;
+  let timerEndPerf = 0;
+  let remainingMs = state.config.duration * 1000;
+  let currentProblem = null;
+  let problemStartPerf = 0;
+  let hadErrorOnCurrent = false;
+  let typed = '';
+  let score = 0;
+  let streak = 0;
+  let events = [];
+  let lastResult = null;
+  let activeSheet = null;
+  let sheetStack = [];
+  let avatarTab = 'Roots';
+  let customRangesOpen = false;
+  let resetArm = false;
+  let resetTimer = 0;
+  let verifyReport = null;
+  let toastTimer = 0;
+  let lastSparkInspect = null;
+
+  const $ = id => document.getElementById(id);
+  const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const fmtClock = sec => {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    return m > 0 ? `${m}:${String(s % 60).padStart(2, '0')}` : `${s}`;
+  };
+  const haptic = p => {
+    if (!state.config.haptics) return;
+    try { if (navigator.vibrate) navigator.vibrate(p); } catch {}
+  };
+
+  /* DOM refs */
+  const elApp = $('app');
+  const elTopBar = $('topBar');
+  const elRingBtn = $('ringBtn');
+  const elRingProg = $('ringProg');
+  const elRingLabel = $('ringLabel');
+  const elPauseBtn = $('pauseBtn');
+  const elPauseIcon = $('pauseIcon');
+  const elScore = $('scoreDisplay');
+  const elPlusOne = $('plusOneLayer');
+  const elMenuBtn = $('menuBtn');
+  const elAmbientHalo = $('ambientHalo');
+  const elStageRipple = $('stageRipple');
+  const elIdleHero = $('idleHero');
+  const elBrandPath = $('brandPath');
+  const elStageWord = $('stageWord');
+  const elEqStage = $('eqStage');
+  const elEqLive = $('eqLive');
+  const elBestLine = $('bestLine');
+  const elCfgHint = $('cfgHint');
+  const elStreakWrap = $('streakWrap');
+  const elStreakLabel = $('streakLabel');
+  const elStreakFill = $('streakFill');
+  const elPanel = $('panel');
+  const elPanelIdle = $('panelIdle');
+  const elPanelPlay = $('panelPlay');
+  const elPanelPaused = $('panelPaused');
+  const elStartBtn = $('startBtn');
+  const elQuickDurSeg = $('quickDurSeg');
+  const elIdleSettingsBtn = $('idleSettingsBtn');
+  const elKeypad = $('keypad');
+  const elResumeBtn = $('resumeBtn');
+  const elEndRunBtn = $('endRunBtn');
+  const elToast = $('toast');
+  const elConfetti = $('confettiLayer');
+  const elSheetOverlay = $('sheetOverlay');
+  const elSheetBackdrop = $('sheetBackdrop');
+  const elSheet = $('sheet');
+  const elSheetHandleArea = $('sheetHandleArea');
+  const elSheetHeader = $('sheetHeader');
+  const elSheetBack = $('sheetBack');
+  const elSheetTitle = $('sheetTitle');
+  const elSheetBody = $('sheetBody');
+
+  /* =========================================================================
+     VISUAL HELPERS
+     ========================================================================= */
+  function applyTheme() {
+    elApp.setAttribute('data-theme', state.styles.theme || 'dark');
+  }
+
+  function showToast(msg, ms = 2100) {
+    clearTimeout(toastTimer);
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    toastTimer = setTimeout(() => elToast.classList.remove('show'), ms);
+  }
+
+  function fireConfetti() {
+    if (reducedMotion()) return;
+    const colors = ['#f6c86a', '#6ee7b7', '#f4f4f4', '#94a3b8'];
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight * 0.36;
+    for (let i = 0; i < 28; i++) {
+      const bit = document.createElement('div');
+      bit.className = 'confetti-bit';
+      bit.style.left = `${cx}px`;
+      bit.style.top = `${cy}px`;
+      bit.style.background = colors[i % colors.length];
+      elConfetti.appendChild(bit);
+      const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.35;
+      const dist = 65 + Math.random() * 145;
+      bit.animate([
+        { translate: '0px 0px', rotate: '0deg', scale: 1, opacity: 1 },
+        { translate: `${Math.cos(angle) * dist}px ${Math.sin(angle) * dist + 75}px`, rotate: `${(Math.random() - 0.5) * 520}deg`, scale: 0.35, opacity: 0 }
+      ], { duration: 920 + Math.random() * 320, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'forwards' });
+    }
+    setTimeout(() => { elConfetti.innerHTML = ''; }, 1350);
+  }
+
+  function positionSegThumb(segEl, animate = true) {
+    if (!segEl) return;
+    const thumb = segEl.querySelector('.seg-thumb');
+    const active = segEl.querySelector('button.active');
+    if (!thumb || !active) return;
+    if (!animate) thumb.style.transition = 'none';
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+    if (!animate) {
+      thumb.offsetWidth;
+      thumb.style.transition = '';
+    }
+  }
+
+  function renderOpsShort() {
+    return OPS_ORDER.filter(k => state.config.ops[k]).map(k => OP_SYMBOL[k]).join(' ');
+  }
+
+  function updateRingIdle() {
+    const info = getLevelInfo(state.progression.xp);
+    elRingProg.classList.add('level-mode');
+    elRingProg.classList.remove('low-pulse');
+    elRingProg.style.stroke = '';
+    elRingProg.style.strokeDasharray = String(RING_CIRC);
+    elRingProg.style.strokeDashoffset = String(RING_CIRC * (1 - info.pct / 100));
+    elRingLabel.textContent = String(info.level);
+  }
+
+  function updateRingTimer(secLeft, totalSec) {
+    elRingProg.classList.remove('level-mode');
+    elRingProg.style.strokeDasharray = String(RING_CIRC);
+    elRingProg.style.strokeDashoffset = String(RING_CIRC * (1 - Math.max(0, Math.min(1, secLeft / totalSec))));
+    elRingLabel.textContent = fmtClock(secLeft);
+    if (secLeft <= 5) {
+      elRingProg.style.stroke = 'var(--red)';
+      elRingProg.classList.add('low-pulse');
+    } else if (secLeft <= 15) {
+      elRingProg.style.stroke = 'var(--gold)';
+      elRingProg.classList.remove('low-pulse');
+    } else {
+      elRingProg.style.stroke = '';
+      elRingProg.classList.remove('low-pulse');
+    }
+  }
+
+  function updateMidMeta() {
+    const best = state.bestByConfig[configSig(state.config)] || 0;
+    elBestLine.textContent = `Best ${fmt(best)}`;
+    elCfgHint.textContent = `${fmtClock(state.config.duration)} · ${renderOpsShort()}${state.config.negatives ? ' · ±' : ''}`;
+    elCfgHint.hidden = (mode === 'playing' || mode === 'paused');
+
+    const showStreak = mode === 'playing' && streak >= 2;
+    elStreakWrap.classList.toggle('show', showStreak);
+    if (showStreak) {
+      const isGold = streak % 3 === 0 || streak % 5 === 0;
+      elStreakLabel.textContent = `${streak} streak!`;
+      elStreakLabel.classList.toggle('gold', isGold);
+      const step = streak % 3 === 0 ? 3 : streak % 3;
+      elStreakFill.style.width = `${(step / 3) * 100}%`;
+      elStreakFill.classList.toggle('gold', isGold);
+    }
+  }
+
+  function setPanelState(nextMode) {
+    elPanelIdle.classList.toggle('active', nextMode === 'idle' || nextMode === 'results');
+    elPanelPlay.classList.toggle('active', nextMode === 'playing' || nextMode === 'paused');
+    elPanelPaused.classList.toggle('active', nextMode === 'paused');
+    elKeypad.classList.toggle('dimmed', nextMode === 'paused');
+    elPauseBtn.classList.toggle('show', nextMode === 'playing' || nextMode === 'paused');
+    elPauseIcon.innerHTML = nextMode === 'paused'
+      ? '<polygon points="8,5 19,12 8,19" fill="currentColor" stroke="none"></polygon>'
+      : '<line x1="8" y1="6" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="18"></line>';
+    elAmbientHalo.classList.toggle('dim', nextMode === 'playing');
+  }
+
+  function syncQuickDuration(animate = true) {
+    elQuickDurSeg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.dur) === state.config.duration);
+    });
+    positionSegThumb(elQuickDurSeg, animate);
+  }
+
+  function triggerCorrectFeedback() {
+    if (!reducedMotion()) {
+      elStageRipple.animate([
+        { scale: 0.55, opacity: 0.28 },
+        { scale: 1.65, opacity: 0 }
+      ], { duration: 420, easing: 'cubic-bezier(.2,1,.3,1)' });
+
+      elScore.animate([
+        { scale: 1 },
+        { scale: 1.26 },
+        { scale: 1 }
+      ], { duration: 280, easing: 'cubic-bezier(.2,1,.3,1)' });
+
+      const p1 = document.createElement('span');
+      p1.className = 'plus-one';
+      p1.textContent = '+1';
+      elPlusOne.appendChild(p1);
+      const a = p1.animate([
+        { translate: '0px 0px', opacity: 1, scale: 0.9 },
+        { translate: '0px -22px', opacity: 0, scale: 1.05 }
+      ], { duration: 540, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'forwards' });
+      a.onfinish = () => p1.remove();
+      setTimeout(() => p1.remove(), 600);
+    }
+
+    elScore.textContent = fmt(score);
+    elScore.classList.remove('muted');
+    elScore.classList.add('flash');
+    clearTimeout(elScore._flashT);
+    elScore._flashT = setTimeout(() => elScore.classList.remove('flash'), 700);
+  }
+
+  function tweenNumber(el, fromVal, toVal, suffix = '', decimals = 0, dur = 700) {
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = fromVal + (toVal - fromVal) * eased;
+      el.textContent = (decimals ? val.toFixed(decimals) : fmt(Math.round(val))) + suffix;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* =========================================================================
+     EQUATION RENDERING & CONVEYOR
+     ========================================================================= */
+  function renderEquationDom(targetEl, problem, answerStr, animateLast = false, tint = '') {
+    targetEl.classList.toggle('num-wide', state.styles.numWeight === 'wide');
+
+    const ansDisplay = answerStr === '' ? '' : answerStr.replace('-', '−');
+    let ansHtml = '';
+    for (let i = 0; i < ansDisplay.length; i++) {
+      ansHtml += `<span class="digit-span">${ansDisplay[i]}</span>`;
+    }
+
+    targetEl.innerHTML = `<span class="eq-expr">${problem.text}</span><span class="eq-tail"><span class="eq-op-eq">=</span><span class="eq-ans ${answerStr === '' ? 'empty' : ''} ${tint}">${ansHtml}</span></span>`;
+
+    if (animateLast && !reducedMotion()) {
+      const spans = targetEl.querySelectorAll('.digit-span');
+      const last = spans[spans.length - 1];
+      if (last) {
+        last.animate([
+          { translate: '0px 11px', scale: 0.84, opacity: 0 },
+          { translate: '0px 0px', scale: 1, opacity: 1 }
+        ], { duration: 170, easing: 'cubic-bezier(.34,1.36,.64,1)' });
+      }
+    }
+  }
+
+  function shakeEquation() {
+    if (reducedMotion()) return;
+    const ans = elEqLive.querySelector('.eq-ans');
+    if (ans) {
+      ans.classList.add('err-tint');
+      setTimeout(() => ans.classList.remove('err-tint'), 340);
+    }
+    elEqLive.animate([
+      { translate: '0px 0px' },
+      { translate: '-9px 0px' },
+      { translate: '8px 0px' },
+      { translate: '-6px 0px' },
+      { translate: '4px 0px' },
+      { translate: '-2px 0px' },
+      { translate: '0px 0px' }
+    ], { duration: 340, easing: 'cubic-bezier(.36,.07,.19,.97)' });
+  }
+
+  function advanceEquationConveyor(solvedProb, solvedAnsStr, nextProb) {
+    if (!reducedMotion()) {
+      const clone = document.createElement('div');
+      clone.className = 'eq-line clone';
+      renderEquationDom(clone, solvedProb, solvedAnsStr, false, 'win-tint');
+      elEqStage.appendChild(clone);
+
+      const exitAnim = clone.animate([
+        { translate: '0px 0px', scale: 1, opacity: 1 },
+        { translate: '-64px 0px', scale: 0.93, opacity: 0 }
+      ], { duration: 240, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
+      exitAnim.onfinish = () => clone.remove();
+      setTimeout(() => clone.remove(), 340);
+    }
+
+    renderEquationDom(elEqLive, nextProb, '', false);
+    if (!reducedMotion()) {
+      elEqLive.animate([
+        { translate: '64px 0px', scale: 0.95, opacity: 0 },
+        { translate: '0px 0px', scale: 1, opacity: 1 }
+      ], { duration: 270, easing: 'cubic-bezier(.2,1,.3,1)' });
+    }
+  }
+
+  /* =========================================================================
+     KEYPAD
+     ========================================================================= */
+  function buildKeypad() {
+    const keys = ['1','2','3','4','5','6','7','8','9','±','0','⌫'];
+    elKeypad.innerHTML = '';
+    keys.forEach((k, idx) => {
+      if (k === '±' && !state.config.negatives) {
+        const sp = document.createElement('div');
+        sp.className = 'key-spacer';
+        elKeypad.appendChild(sp);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'key';
+      btn.dataset.key = k;
+      btn.dataset.row = String(Math.floor(idx / 3));
+      if (k === '±') {
+        btn.classList.add('key-sign');
+        btn.textContent = '±';
+        btn.setAttribute('aria-label', 'Toggle negative sign');
+      } else if (k === '⌫') {
+        btn.setAttribute('aria-label', 'Backspace');
+        btn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><line x1="17" y1="10" x2="13" y2="14"/><line x1="13" y1="10" x2="17" y2="14"/></svg>';
+      } else {
+        btn.textContent = k;
+        btn.setAttribute('aria-label', k);
+      }
+
+      const rip = document.createElement('span');
+      rip.className = 'key-ripple';
+      btn.appendChild(rip);
+
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (mode !== 'playing') return;
+        btn.classList.add('down');
+        setTimeout(() => btn.classList.remove('down'), 140);
+        if (!reducedMotion()) {
+          rip.animate([
+            { scale: 0.2, opacity: 0.55 },
+            { scale: 1.5, opacity: 0 }
+          ], { duration: 320, easing: 'cubic-bezier(.2,1,.3,1)' });
+        }
+        if (k === '⌫') handleBackspace();
+        else if (k === '±') handleSignToggle();
+        else handleDigit(k);
+      });
+      elKeypad.appendChild(btn);
+    });
+  }
+
+  function cascadeKeypadIn() {
+    if (reducedMotion()) return;
+    const keys = [...elKeypad.querySelectorAll('.key')];
+    keys.forEach((btn, i) => {
+      const row = Number(btn.dataset.row || 0);
+      const fromBottom = 3 - row;
+      const delay = fromBottom * 28 + (i % 3) * 14;
+      btn.animate([
+        { translate: '0px 24px', scale: 0.82, opacity: 0 },
+        { translate: '0px 0px', scale: 1, opacity: 1 }
+      ], { duration: 520, delay, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'backwards' });
+    });
+  }
+
+  /* =========================================================================
+     INPUT HANDLERS
+     ========================================================================= */
+  function handleDigit(d) {
+    if (mode !== 'playing' || !currentProblem) return;
+    typed += d;
+    haptic(6);
+    if (checkAnswer(typed, currentProblem.answer)) {
+      onSolved();
+      return;
+    }
+    if (isOverLength(typed, currentProblem.answer)) {
+      hadErrorOnCurrent = true;
+      haptic([12, 18, 12]);
+      renderEquationDom(elEqLive, currentProblem, typed, true, 'err-tint');
+      shakeEquation();
+    } else {
+      renderEquationDom(elEqLive, currentProblem, typed, true);
+    }
+  }
+
+  function handleBackspace() {
+    if (mode !== 'playing' || !currentProblem || typed.length === 0) return;
+    typed = typed.slice(0, -1);
+    haptic(6);
+    renderEquationDom(elEqLive, currentProblem, typed, false);
+    const signBtn = elKeypad.querySelector('.key-sign');
+    if (signBtn) signBtn.classList.toggle('active', typed.startsWith('-'));
+  }
+
+  function handleSignToggle() {
+    if (mode !== 'playing' || !currentProblem || !state.config.negatives) return;
+    typed = typed.startsWith('-') ? typed.slice(1) : '-' + typed;
+    haptic(6);
+    const signBtn = elKeypad.querySelector('.key-sign');
+    if (signBtn) signBtn.classList.toggle('active', typed.startsWith('-'));
+    if (checkAnswer(typed, currentProblem.answer)) {
+      onSolved();
+      return;
+    }
+    renderEquationDom(elEqLive, currentProblem, typed, true);
+  }
+
+  function onSolved() {
+    const ms = Math.max(40, Math.round(performance.now() - problemStartPerf));
+    const solvedProb = currentProblem;
+    const solvedStr = typed;
+    events.push({ op: solvedProb.op, ms, clean: !hadErrorOnCurrent });
+    score++;
+    streak++;
+    haptic(6);
+    triggerCorrectFeedback();
+    updateMidMeta();
+
+    const nextProb = generateProblem(state.config, solvedProb);
+    currentProblem = nextProb;
+    typed = '';
+    hadErrorOnCurrent = false;
+    problemStartPerf = performance.now();
+    const signBtn = elKeypad.querySelector('.key-sign');
+    if (signBtn) signBtn.classList.remove('active');
+
+    advanceEquationConveyor(solvedProb, solvedStr, nextProb);
+  }
+
+  /* =========================================================================
+     STATE MACHINE
+     ========================================================================= */
+  function stopTimer() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
+  function startTimer(token) {
+    stopTimer();
+    const totalSec = state.config.duration;
+    const tick = () => {
+      if (token !== runToken || mode !== 'playing') return;
+      remainingMs = Math.max(0, timerEndPerf - performance.now());
+      updateRingTimer(remainingMs / 1000, totalSec);
+      if (remainingMs <= 0) {
+        finishRun();
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startRun(firstDigit = null) {
+    closeSheet(true);
+    runToken++;
+    const token = runToken;
+    mode = 'playing';
+    score = 0;
+    streak = 0;
+    events = [];
+    typed = '';
+    hadErrorOnCurrent = false;
+    remainingMs = state.config.duration * 1000;
+    timerEndPerf = performance.now() + remainingMs;
+    currentProblem = generateProblem(state.config, null);
+    problemStartPerf = performance.now();
+
+    buildKeypad();
+    elIdleHero.hidden = true;
+    elEqStage.hidden = false;
+    elScore.textContent = '0';
+    elScore.classList.remove('muted', 'flash');
+    renderEquationDom(elEqLive, currentProblem, '', false);
+    setPanelState('playing');
+    updateMidMeta();
+    updateRingTimer(state.config.duration, state.config.duration);
+    cascadeKeypadIn();
+
+    if (!reducedMotion()) {
+      elEqLive.animate([
+        { translate: '0px 14px', scale: 0.96, opacity: 0 },
+        { translate: '0px 0px', scale: 1, opacity: 1 }
+      ], { duration: 420, easing: 'cubic-bezier(.2,1,.3,1)' });
+    }
+
+    startTimer(token);
+    if (firstDigit !== null) handleDigit(firstDigit);
+  }
+
+  function togglePause() {
+    if (mode === 'playing') {
+      mode = 'paused';
+      stopTimer();
+      remainingMs = Math.max(0, timerEndPerf - performance.now());
+      elEqStage.hidden = true;
+      elIdleHero.hidden = false;
+      elStageWord.textContent = 'Paused';
+      setPanelState('paused');
+      updateMidMeta();
+    } else if (mode === 'paused') {
+      mode = 'playing';
+      timerEndPerf = performance.now() + remainingMs;
+      problemStartPerf = performance.now();
+      elIdleHero.hidden = true;
+      elEqStage.hidden = false;
+      setPanelState('playing');
+      updateMidMeta();
+      startTimer(runToken);
+    }
+  }
+
+  function goIdle() {
+    runToken++;
+    stopTimer();
+    mode = 'idle';
+    currentProblem = null;
+    typed = '';
+    elScore.textContent = 'Radix';
+    elScore.classList.add('muted');
+    elEqStage.hidden = true;
+    elIdleHero.hidden = false;
+    elStageWord.textContent = 'Radix';
+    setPanelState('idle');
+    updateRingIdle();
+    syncQuickDuration(false);
+    updateMidMeta();
+  }
+
+  function finishRun() {
+    runToken++;
+    stopTimer();
+    mode = 'results';
+    const stats = computeRunStats(events, state.config.duration);
+    const sig = configSig(state.config);
+    const prevBest = state.bestByConfig[sig] || 0;
+    const isPb = stats.score > prevBest && stats.score > 0;
+    if (isPb) state.bestByConfig[sig] = stats.score;
+
+    const prevLvl = getLevelInfo(state.progression.xp).level;
+    const reward = computeXpReward(stats, state.config);
+    state.progression.xp += reward.xp;
+    state.progression.coins += reward.coins;
+    if (stats.score > (state.progression.monthBest || 0)) state.progression.monthBest = stats.score;
+    if (stats.bestStreak > (state.progression.monthStreak || 0)) state.progression.monthStreak = stats.bestStreak;
+    const newLvl = getLevelInfo(state.progression.xp).level;
+    const leveledUp = newLvl > prevLvl;
+
+    state.history.unshift({
+      ts: Date.now(),
+      score: stats.score,
+      duration: state.config.duration,
+      preset: state.config.preset,
+      ops: OPS_ORDER.filter(k => state.config.ops[k]),
+      negatives: state.config.negatives,
+      accuracy: stats.accuracy,
+      avgSec: Number(stats.avgSec.toFixed(2)),
+      isPb
+    });
+    if (state.history.length > 60) state.history.length = 60;
+    saveState();
+
+    lastResult = { stats, isPb, bestAfter: state.bestByConfig[sig] || 0, reward, leveledUp, newLvl };
+
+    elEqStage.hidden = true;
+    elIdleHero.hidden = false;
+    elStageWord.textContent = isPb ? 'New best' : 'Done!';
+    setPanelState('idle');
+    updateRingIdle();
+    updateMidMeta();
+
+    if (isPb || leveledUp || (stats.score >= 10 && stats.accuracy >= 96)) {
+      fireConfetti();
+      haptic([20, 40, 20]);
+    }
+    if (leveledUp) showToast(`Level ${newLvl}!`);
+
+    setTimeout(() => {
+      if (mode === 'results') openSheet('results', false);
+    }, 620);
+  }
+
+  /* =========================================================================
+     SVG HELPERS
+     ========================================================================= */
+  const coinSvg = (s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#f6c86a" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" opacity=".6"/></svg>`;
+
+  function avatarSvg(id, size = 32) {
+    const c = 'currentColor';
+    switch (id) {
+      case 'root': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h5l5 10 6-22h8"/></svg>`;
+      case 'tri': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linejoin="round"><polygon points="18,6 30,28 6,28"/></svg>`;
+      case 'orbit': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2"><circle cx="18" cy="18" r="4" fill="${c}"/><circle cx="18" cy="18" r="11" opacity=".5"/></svg>`;
+      case 'eclipse': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#6ee7b7" stroke-width="2"><circle cx="18" cy="18" r="10"/><circle cx="23" cy="14" r="5" fill="var(--row)"/></svg>`;
+      case 'nova': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#f6c86a" stroke-width="1.8"><ellipse cx="18" cy="18" rx="13" ry="5" transform="rotate(-30 18 18)"/><ellipse cx="18" cy="18" rx="13" ry="5" transform="rotate(30 18 18)"/><circle cx="18" cy="18" r="2.5" fill="#f6c86a"/></svg>`;
+      case 'delta': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"><path d="M18 8L28 27H8L18 8Z"/><line x1="18" y1="8" x2="18" y2="27" opacity=".4"/></svg>`;
+      case 'sigma': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 9H11l8 9-8 9h14"/></svg>`;
+      case 'inf': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#f6c86a" stroke-width="2" stroke-linecap="round"><path d="M18 18c-3-4-9-4-9 0s6 4 9 0 9-4 9 0-6 4-9 0z"/></svg>`;
+      default: return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2"><circle cx="18" cy="18" r="10"/></svg>`;
+    }
+  }
+
+  function buildSparkline(runs, tall = false, interactive = false) {
+    const list = runs.slice(0, 20).reverse();
+    if (!list.length) return '<div class="row-sub" style="padding:18px 0;text-align:center;">No runs yet</div>';
+    const w = 360, h = tall ? 118 : 84, pad = 14;
+    const maxS = Math.max(1, ...list.map(r => r.score));
+    const minS = Math.min(0, ...list.map(r => r.score));
+    const range = Math.max(1, maxS - minS);
+    const pts = list.map((r, i) => ({
+      x: list.length === 1 ? w / 2 : pad + (i / (list.length - 1)) * (w - pad * 2),
+      y: h - pad - ((r.score - minS) / range) * (h - pad * 2),
+      r
+    }));
+    const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    let pbIdx = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i].r.score >= pts[pbIdx].r.score) pbIdx = i;
+
+    const dots = pts.map((p, i) => {
+      const isPb = i === pbIdx;
+      const fill = isPb ? '#f6c86a' : (i === pts.length - 1 ? '#f4f4f4' : '#8b8f94');
+      const r = isPb || i === pts.length - 1 ? 4.4 : 2.8;
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fill}" ${interactive ? `data-spark-i="${i}" style="cursor:pointer"` : ''}></circle>`;
+    }).join('');
+
+    return `<svg class="spark-svg ${tall ? 'tall' : ''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <path class="spark-line-path" d="${d}" fill="none" stroke="#8b8f94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+      ${dots}
+    </svg>`;
+  }
+
+  function animateSparklineDraw(container) {
+    if (reducedMotion()) return;
+    const path = container.querySelector('.spark-line-path');
+    if (!path || !path.getTotalLength) return;
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = `${len}`;
+    path.style.strokeDashoffset = `${len}`;
+    path.animate([
+      { strokeDashoffset: len },
+      { strokeDashoffset: 0 }
+    ], { duration: 850, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'forwards' });
+  }
+
+  /* =========================================================================
+     DRAGGABLE BOTTOM SHEETS
+     ========================================================================= */
+  function openSheet(name, push = true) {
+    if (push && activeSheet && activeSheet !== name) sheetStack.push(activeSheet);
+    else if (!push) sheetStack = [];
+    activeSheet = name;
+    renderSheet(name, false, true);
+    elSheetOverlay.hidden = false;
+    elSheetOverlay.classList.remove('closing');
+    elSheet.style.transform = '';
+    elSheetBackdrop.style.opacity = '';
+    requestAnimationFrame(() => elSheetOverlay.classList.add('open'));
+  }
+
+  function closeSheet(immediate = false) {
+    activeSheet = null;
+    sheetStack = [];
+    resetArm = false;
+    if (immediate) {
+      elSheetOverlay.classList.remove('open', 'closing');
+      elSheetOverlay.hidden = true;
+      return;
+    }
+    elSheetOverlay.classList.add('closing');
+    elSheetOverlay.classList.remove('open');
+    setTimeout(() => {
+      if (!activeSheet) {
+        elSheetOverlay.hidden = true;
+        elSheetOverlay.classList.remove('closing');
+      }
+    }, 300);
+  }
+
+  function goBackSheet() {
+    if (sheetStack.length > 0) {
+      activeSheet = sheetStack.pop();
+      renderSheet(activeSheet, false, true);
+    } else {
+      closeSheet();
+    }
+  }
+
+  (() => {
+    let dragging = false, startY = 0, lastY = 0, lastT = 0, dy = 0;
+    elSheetHandleArea.addEventListener('pointerdown', e => {
+      dragging = true;
+      startY = lastY = e.clientY;
+      lastT = performance.now();
+      dy = 0;
+      elSheet.classList.add('dragging');
+      elSheetHandleArea.setPointerCapture(e.pointerId);
+    });
+    elSheetHandleArea.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const raw = e.clientY - startY;
+      dy = raw >= 0 ? raw : raw * 0.22; // rubber-band upward
+      lastY = e.clientY;
+      lastT = performance.now();
+      elSheet.style.transform = `translateY(${dy}px)`;
+      const ratio = Math.max(0, Math.min(1, dy / ((elSheet.offsetHeight || 500) * 0.85)));
+      elSheetBackdrop.style.opacity = String(1 - ratio * 0.85);
+    });
+    const endDrag = e => {
+      if (!dragging) return;
+      dragging = false;
+      elSheet.classList.remove('dragging');
+      const dt = Math.max(1, performance.now() - lastT);
+      const vel = (e.clientY - lastY) / dt;
+      if (dy > (elSheet.offsetHeight || 500) * 0.3 || vel > 0.6) {
+        closeSheet();
+      } else {
+        elSheet.style.transform = '';
+        elSheetBackdrop.style.opacity = '';
+      }
+    };
+    elSheetHandleArea.addEventListener('pointerup', endDrag);
+    elSheetHandleArea.addEventListener('pointercancel', endDrag);
+  })();
+
+  function renderSheet(name, preserveScroll = true, slideIn = false) {
+    const prevScroll = preserveScroll ? elSheetBody.scrollTop : 0;
+    elSheetHeader.hidden = (name === 'menu');
+    elSheetTitle.textContent = { settings: 'Settings', results: 'Run summary', history: 'History', profile: 'Season', styles: 'Styles' }[name] || '';
+
+    if (name === 'menu') renderMenuSheet();
+    else if (name === 'settings') renderSettingsSheet();
+    else if (name === 'results') renderResultsSheet();
+    else if (name === 'history') renderHistorySheet();
+    else if (name === 'profile') renderProfileSheet();
+    else if (name === 'styles') renderStylesSheet();
+
+    elSheetBody.querySelectorAll('.seg').forEach(s => positionSegThumb(s, false));
+    elSheetBody.scrollTop = prevScroll;
+
+    if (slideIn && !reducedMotion()) {
+      elSheetBody.animate([
+        { translate: '22px 0px', opacity: 0 },
+        { translate: '0px 0px', opacity: 1 }
+      ], { duration: 300, easing: 'cubic-bezier(.2,1,.3,1)' });
+    }
+  }
+
+  function renderMenuSheet() {
+    const lvl = getLevelInfo(state.progression.xp);
+    const tier = getMedalTier(lvl.level);
+    const themeName = (THEMES.find(t => t.id === state.styles.theme) || THEMES[0]).name;
+    elSheetBody.innerHTML = `<div class="menu-grid">
+      <button class="menu-tile" type="button" data-nav="settings">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="var(--card-bg)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="var(--card-bg)"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2" fill="var(--card-bg)"/></svg>
+        <span class="menu-tile-label">Settings</span>
+        <span class="menu-tile-sub">${fmtClock(state.config.duration)} · ${renderOpsShort()}</span>
+      </button>
+      <button class="menu-tile" type="button" data-nav="history">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 16 9 11 13 14 20 7"/><polyline points="15 7 20 7 20 12"/></svg>
+        <span class="menu-tile-label">History</span>
+        <span class="menu-tile-sub">${fmt(state.history.length)} runs</span>
+      </button>
+      <button class="menu-tile" type="button" data-nav="profile">
+        ${PB.avHtml(26)}
+        <span class="menu-tile-label">Season</span>
+        <span class="menu-tile-sub">${tier.name} · Lv ${lvl.level}</span>
+      </button>
+      <button class="menu-tile" type="button" data-nav="styles">
+        ${coinSvg(24)}
+        <span class="menu-tile-label">Styles</span>
+        <span class="menu-tile-sub">${themeName} · ${fmt(state.progression.coins)}</span>
+      </button>
+      <button class="menu-tile" type="button" data-nav="home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>
+        <span class="menu-tile-label">Deck</span>
+        <span class="menu-tile-sub">All games</span>
+      </button>
+    </div>`;
+    elSheetBody.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => { if (b.dataset.nav === 'home') { closeSheet(); PB.home(); } else openSheet(b.dataset.nav, true); }));
+  }
+
+  function renderSettingsSheet() {
+    const c = state.config;
+    const stepCard = (grp, f, lbl, v) => {
+      const st = v >= 100 ? 10 : (v >= 20 ? 5 : 1);
+      return `<div class="stepper-card">
+        <button type="button" class="step-btn" data-step="${grp}:${f}:-${st}">−</button>
+        <div class="stepper-meta"><span>${lbl}</span><span>${v}</span></div>
+        <button type="button" class="step-btn" data-step="${grp}:${f}:${st}">+</button>
+      </div>`;
+    };
+
+    const verifyHtml = verifyReport
+      ? `<div class="verify-card">${verifyReport.ok ? 'All checks passed' : 'Issues found'}: ${fmt(verifyReport.passed)} / ${fmt(verifyReport.total)} verified</div>`
+      : '';
+
+    elSheetBody.innerHTML = `
+      <div class="sec-label">Operations</div>
+      <div class="ops-row">
+        ${OPS_ORDER.map(op => `<button type="button" class="op-pill ${c.ops[op] ? 'active' : ''}" data-op="${op}">${OP_SYMBOL[op]}</button>`).join('')}
+      </div>
+
+      <div class="sec-label">Range preset</div>
+      <div class="seg" id="segPreset">
+        <div class="seg-thumb"></div>
+        ${Object.entries(PRESETS).map(([k, p]) => `<button type="button" class="${c.preset === k ? 'active' : ''}" data-preset="${k}">${p.label}</button>`).join('')}
+      </div>
+      <button type="button" class="list-row" id="toggleCustomBtn" style="margin-top:10px">
+        <div class="row-main"><div class="row-title">Custom ranges</div><div class="row-sub">+ ${c.addRange.aMin}–${c.addRange.aMax} · × ${c.mulRange.aMin}–${c.mulRange.aMax} × ${c.mulRange.bMin}–${c.mulRange.bMax}</div></div>
+        <span class="row-sub">${customRangesOpen ? 'Hide' : 'Edit'}</span>
+      </button>
+      ${customRangesOpen ? `<div class="stepper-grid">
+        ${stepCard('addRange','aMin','+ A min',c.addRange.aMin)}${stepCard('addRange','aMax','+ A max',c.addRange.aMax)}
+        ${stepCard('addRange','bMin','+ B min',c.addRange.bMin)}${stepCard('addRange','bMax','+ B max',c.addRange.bMax)}
+        ${stepCard('mulRange','aMin','× A min',c.mulRange.aMin)}${stepCard('mulRange','aMax','× A max',c.mulRange.aMax)}
+        ${stepCard('mulRange','bMin','× B min',c.mulRange.bMin)}${stepCard('mulRange','bMax','× B max',c.mulRange.bMax)}
+      </div>` : ''}
+
+      <div class="sec-label">Duration</div>
+      <div class="seg" id="segDur">
+        <div class="seg-thumb"></div>
+        ${DURATIONS.map(d => `<button type="button" class="${c.duration === d ? 'active' : ''}" data-dur="${d}">${d}s</button>`).join('')}
+      </div>
+
+      <div class="sec-label">Negatives</div>
+      <div class="seg" id="segNeg">
+        <div class="seg-thumb"></div>
+        <button type="button" class="${!c.negatives ? 'active' : ''}" data-neg="0">Off</button>
+        <button type="button" class="${c.negatives ? 'active' : ''}" data-neg="1">On</button>
+      </div>
+
+      <div class="sec-label">Haptics</div>
+      <div class="seg" id="segHap">
+        <div class="seg-thumb"></div>
+        <button type="button" class="${c.haptics ? 'active' : ''}" data-hap="1">On</button>
+        <button type="button" class="${!c.haptics ? 'active' : ''}" data-hap="0">Off</button>
+      </div>
+
+      <div class="sec-label">System</div>
+      <button type="button" class="list-row" id="fsBtn">
+        <div class="row-main"><div class="row-title">Fullscreen</div><div class="row-sub">${document.fullscreenElement ? 'Active' : 'Tap to expand'}</div></div>
+        <span class="row-sub">${document.fullscreenElement ? 'On' : 'Off'}</span>
+      </button>
+      <button type="button" class="list-row" id="verifyBtn">
+        <div class="row-main"><div class="row-title">Verify generator</div><div class="row-sub">Tests 2,400+ problems inline</div></div>
+        <span class="row-sub">Run</span>
+      </button>
+      ${verifyHtml}
+      <button type="button" class="list-row" id="resetBtn">
+        <div class="row-main"><div class="row-title" style="color:var(--red)">${resetArm ? 'Tap again to reset' : 'Reset progress'}</div><div class="row-sub">Clears local history & XP</div></div>
+      </button>
+    `;
+
+    elSheetBody.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => {
+      const op = b.dataset.op;
+      const cnt = OPS_ORDER.filter(k => c.ops[k]).length;
+      if (c.ops[op] && cnt === 1) { showToast('Keep one active'); return; }
+      c.ops[op] = !c.ops[op];
+      saveState(); updateMidMeta(); renderSheet('settings', true);
+    }));
+    elSheetBody.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.preset;
+      c.preset = k;
+      c.addRange = { ...PRESETS[k].add };
+      c.mulRange = { ...PRESETS[k].mul };
+      saveState(); updateMidMeta();
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      positionSegThumb(b.parentElement, true);
+    }));
+    elSheetBody.querySelectorAll('#segDur [data-dur]').forEach(b => b.addEventListener('click', () => {
+      c.duration = Number(b.dataset.dur);
+      saveState(); syncQuickDuration(true); updateMidMeta();
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      positionSegThumb(b.parentElement, true);
+    }));
+    elSheetBody.querySelectorAll('[data-neg]').forEach(b => b.addEventListener('click', () => {
+      c.negatives = b.dataset.neg === '1';
+      saveState(); buildKeypad(); updateMidMeta();
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      positionSegThumb(b.parentElement, true);
+    }));
+    elSheetBody.querySelectorAll('[data-hap]').forEach(b => b.addEventListener('click', () => {
+      c.haptics = b.dataset.hap === '1';
+      saveState();
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      positionSegThumb(b.parentElement, true);
+    }));
+    $('toggleCustomBtn').addEventListener('click', () => {
+      customRangesOpen = !customRangesOpen;
+      renderSheet('settings', true);
+    });
+    elSheetBody.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+      const [grp, f, ds] = b.dataset.step.split(':');
+      const minB = grp === 'mulRange' ? (f.startsWith('a') ? 2 : 2) : 1;
+      const maxB = grp === 'mulRange' && f.startsWith('a') ? 99 : 999;
+      c[grp][f] = clampInt(c[grp][f] + Number(ds), minB, maxB, c[grp][f]);
+      if (f === 'aMin' && c[grp].aMin > c[grp].aMax) c[grp].aMax = c[grp].aMin;
+      if (f === 'aMax' && c[grp].aMax < c[grp].aMin) c[grp].aMin = c[grp].aMax;
+      if (f === 'bMin' && c[grp].bMin > c[grp].bMax) c[grp].bMax = c[grp].bMin;
+      if (f === 'bMax' && c[grp].bMax < c[grp].bMin) c[grp].bMin = c[grp].bMax;
+      c.preset = 'custom';
+      saveState(); updateMidMeta(); renderSheet('settings', true);
+    }));
+    $('fsBtn').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch { showToast('Not supported'); }
+      renderSheet('settings', true);
+    });
+    $('verifyBtn').addEventListener('click', () => {
+      verifyReport = runRadixSelfTests();
+      showToast(`${fmt(verifyReport.passed)} / ${fmt(verifyReport.total)} passed`);
+      renderSheet('settings', true);
+    });
+    $('resetBtn').addEventListener('click', () => {
+      if (!resetArm) {
+        resetArm = true;
+        showToast('Tap again to reset');
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => { resetArm = false; if (activeSheet === 'settings') renderSheet('settings', true); }, 3500);
+        renderSheet('settings', true);
+        return;
+      }
+      resetArm = false;
+      clearTimeout(resetTimer);
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      state = defaultState();
+      saveState(); applyTheme(); buildKeypad(); goIdle(); closeSheet();
+      showToast('Progress reset');
+    });
+  }
+
+  function renderResultsSheet() {
+    if (!lastResult) return;
+    const { stats, isPb, bestAfter, reward } = lastResult;
+    const lvl = getLevelInfo(state.progression.xp);
+    const maxOp = Math.max(1, ...OPS_ORDER.map(k => stats.byOp[k].solved));
+
+    const opHtml = OPS_ORDER.filter(op => stats.byOp[op].solved > 0).map(op => {
+      const b = stats.byOp[op];
+      const pct = Math.round((b.solved / maxOp) * 100);
+      return `<div class="op-break-row">
+        <div class="op-break-head"><span>${OP_SYMBOL[op]} ${OP_NAME[op]}</span><span>${b.solved} · ${b.accuracy}% · ${(b.avgMs / 1000).toFixed(2)}s</span></div>
+        <div class="op-break-track"><div class="op-break-fill" data-fill="${pct}"></div></div>
+      </div>`;
+    }).join('');
+
+    elSheetBody.innerHTML = `
+      <div class="res-hero">
+        <div class="res-label ${isPb ? 'pb' : ''}">${isPb ? 'New personal best' : 'Run complete'}</div>
+        <div class="res-score" id="resScoreVal">0</div>
+        <div class="reward-row">
+          <span class="reward-item">${coinSvg(18)} <span id="resCoinsVal">+0</span></span>
+          <span class="reward-item xp">
+            <span class="xp-chevrons" aria-hidden="true">
+              <svg viewBox="0 0 12 6"><polyline points="1,5 6,1 11,5"/></svg>
+              <svg viewBox="0 0 12 6"><polyline points="1,5 6,1 11,5"/></svg>
+              <svg viewBox="0 0 12 6"><polyline points="1,5 6,1 11,5"/></svg>
+            </span>
+            <span id="resXpVal">+0 XP</span>
+          </span>
+        </div>
+        <div class="xp-bar-wrap">
+          <div class="xp-bar-track"><div id="resXpFill" class="xp-bar-fill"></div></div>
+          <div class="xp-bar-meta"><span>Level ${lvl.level}</span><span>${lvl.currentXp} / 500</span></div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card"><span class="stat-card-label">Best</span><span class="stat-card-val">${fmt(bestAfter)}</span></div>
+        <div class="stat-card"><span class="stat-card-label">Accuracy</span><span class="stat-card-val" id="resAccVal">0%</span></div>
+        <div class="stat-card"><span class="stat-card-label">Avg pace</span><span class="stat-card-val" id="resAvgVal">0.00s</span></div>
+        <div class="stat-card"><span class="stat-card-label">Best streak</span><span class="stat-card-val">${fmt(stats.bestStreak)}</span></div>
+      </div>
+
+      <div class="spark-card">
+        <div class="spark-head"><span>Last 20 runs</span><span style="color:var(--gold)">Peak marked</span></div>
+        ${buildSparkline(state.history, false, false)}
+      </div>
+
+      ${opHtml ? `<div class="sec-label">Breakdown</div>${opHtml}` : ''}
+
+      <div class="res-actions">
+        <button id="resClose" class="pill pill-secondary" type="button">Close</button>
+        <button id="resAgain" class="pill pill-primary" type="button">Go again</button>
+      </div>
+    `;
+
+    tweenNumber($('resScoreVal'), 0, stats.score, '', 0, 700);
+    tweenNumber($('resCoinsVal'), 0, reward.coins, '', 0, 700);
+    tweenNumber($('resXpVal'), 0, reward.xp, ' XP', 0, 700);
+    tweenNumber($('resAccVal'), 0, stats.accuracy, '%', 0, 700);
+    if (stats.score > 0) tweenNumber($('resAvgVal'), 0, stats.avgSec, 's', 2, 700);
+    else $('resAvgVal').textContent = '—';
+
+    requestAnimationFrame(() => {
+      const f = $('resXpFill');
+      if (f) f.style.width = `${lvl.pct}%`;
+      elSheetBody.querySelectorAll('[data-fill]').forEach((bar, i) => {
+        setTimeout(() => { bar.style.width = `${bar.dataset.fill}%`; }, i * 75);
+      });
+    });
+
+    if (!reducedMotion()) {
+      elSheetBody.querySelectorAll('.stat-card').forEach((card, i) => {
+        card.animate([
+          { translate: '0px 16px', opacity: 0 },
+          { translate: '0px 0px', opacity: 1 }
+        ], { duration: 450, delay: i * 55, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'backwards' });
+      });
+    }
+
+    animateSparklineDraw(elSheetBody);
+    $('resClose').addEventListener('click', () => { closeSheet(); goIdle(); });
+    $('resAgain').addEventListener('click', () => startRun());
+  }
+
+  function renderHistorySheet() {
+    const rev = state.history.slice(0, 20).reverse();
+    const inspectText = lastSparkInspect ? `${lastSparkInspect.score} · ${lastSparkInspect.accuracy}% · ${lastSparkInspect.avgSec}s` : 'Tap a dot';
+    const rows = state.history.slice(0, 20).map(r => {
+      const d = new Date(r.ts);
+      return `<div class="list-row ${r.isPb ? 'me' : ''}">
+        <div class="row-avatar">${r.duration}s</div>
+        <div class="row-main"><div class="row-title">${d.getMonth() + 1}/${d.getDate()} · ${r.preset}</div><div class="row-sub">${r.accuracy}% · ${r.avgSec}s avg</div></div>
+        <div class="row-val">${fmt(r.score)}</div>
+      </div>`;
+    }).join('');
+
+    elSheetBody.innerHTML = `
+      <div class="spark-card">
+        <div class="spark-head"><span>Last 20 runs</span><span class="spark-pill" id="sparkInspectPill">${inspectText}</span></div>
+        ${buildSparkline(state.history, true, true)}
+      </div>
+      <div class="sec-label">Recent</div>
+      ${rows || '<div class="row-sub" style="padding:12px">No runs yet</div>'}
+    `;
+    animateSparklineDraw(elSheetBody);
+    elSheetBody.querySelectorAll('[data-spark-i]').forEach(dot => {
+      dot.addEventListener('click', () => {
+        const r = rev[Number(dot.dataset.sparkI)];
+        if (!r) return;
+        lastSparkInspect = r;
+        const p = $('sparkInspectPill');
+        if (p) p.textContent = `${r.score} · ${r.accuracy}% · ${r.avgSec}s`;
+      });
+    });
+  }
+
+function radixLb(d) {
+    if (d.off) return `<div class="lb-note">The leaderboard needs the hosted version with auto sync on.</div>`;
+    if (d.err) return `<div class="lb-note">Could not load the leaderboard.</div>`;
+    const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const row = r => `<div class="lb-row ${r.me ? 'me' : ''}"><span class="lb-rk">${r.rank}</span>${r.svg || ''}<div class="lb-nm"><b>${esc(r.name)}</b><small>${fmt(r.streak)} streak · best run ${fmt(r.best)}</small></div><span class="lb-xp">${fmt(r.xp)} XP</span></div>`;
+    const prz = (d.prizes || []).map((p, i) => `<span>#${i + 1} <b>${p >= 1000 ? p / 1000 + 'k' : p}</b></span>`).join('');
+    let h = `<div class="lb-prz">${prz}</div>`;
+    h += d.rows.length ? d.rows.map(row).join('') : `<div class="lb-note">Nobody has earned XP this month yet.</div>`;
+    if (d.me) h += `<div class="lb-note">…</div>` + row(d.me);
+    return h;
+  }
+
+  function renderProfileSheet() {
+    const lvl = getLevelInfo(state.progression.xp);
+    const tier = getMedalTier(lvl.level);
+    const owns = id => state.profile.unlockedAvatars.includes(id) || PB.has('radix:' + id);
+    const tabs = ['Roots', 'Orbits', 'Glyphs'].map(t => `<button type="button" class="${avatarTab === t ? 'active' : ''}" data-tab="${t}">${t}</button>`).join('');
+    const avs = AVATARS.filter(a => a.tab === avatarTab).map(a => {
+      const owned = owns(a.id);
+      const sel = PB.av() === 'radix:' + a.id;
+      const rc = a.rarity === 'Rare' ? 'rare' : (a.rarity === 'Epic' ? 'epic' : '');
+      return `<button type="button" class="avatar-card ${sel ? 'selected' : ''} ${!owned ? 'locked' : ''}" data-av="${a.id}">
+        ${avatarSvg(a.id, 34)}<span style="font-size:13px">${a.name}</span><span class="avatar-rarity ${rc}">${owned ? a.rarity : fmt(a.cost)}</span>
+      </button>`;
+    }).join('');
+    const medals = MEDAL_TIERS.map(t => `<div class="medal-mini ${lvl.level >= t.minLvl ? 'earned' : ''}">
+      <div class="medal-dot" style="background:${t.bg}">${t.minLvl}</div><span>${t.name}</span>
+    </div>`).join('');
+
+    elSheetBody.innerHTML = `
+      <div class="profile-hero">
+        <div class="medal-circle" style="background:${tier.bg}"><span class="m-lvl">${lvl.level}</span><span class="m-sub">${tier.name}</span></div>
+        <div class="xp-bar-wrap" style="margin:4px 0 0">
+          <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${lvl.pct}%"></div></div>
+          <div class="xp-bar-meta"><span>${state.progression.month}</span><span>${lvl.currentXp} / 500 XP</span></div>
+        </div>
+        <button id="editProf" class="pill pill-secondary pill-sm" type="button">${PB.avHtml(22)}&nbsp; ${String(PB.name()).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')} · Edit profile</button>
+      </div>
+      <div class="sec-label">Avatar shop</div>
+      <div class="seg" id="segAv"><div class="seg-thumb"></div>${tabs}</div>
+      <div class="avatar-grid">${avs}</div>
+      <div class="sec-label">Season medals</div>
+      <div class="medals-grid">${medals}</div>
+      <div class="sec-label">Radix leaderboard</div>
+      <div id="lbx"><div class="lb-note">Loading…</div></div>
+    `;
+    $('editProf').addEventListener('click', () => PB.openProfile());
+    elSheetBody.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+      avatarTab = b.dataset.tab; renderSheet('profile', true);
+    }));
+    elSheetBody.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => {
+      const a = AVATARS.find(x => x.id === b.dataset.av);
+      if (!a) return;
+      if (owns(a.id)) {
+        PB.equip('radix:' + a.id); renderSheet('profile', true);
+      } else if (state.progression.coins >= a.cost) {
+        state.progression.coins -= a.cost;
+        state.profile.unlockedAvatars.push(a.id);
+        PB.unlock('radix:' + a.id); PB.equip('radix:' + a.id);
+        saveState(); showToast(`${a.name} unlocked`); renderSheet('profile', true);
+      } else showToast('Need more coins');
+    }));
+    PB.lb(d => { const el = $('lbx'); if (el) el.innerHTML = radixLb(d); });
+  }
+
+    function renderStylesSheet() {
+    const canBonus = state.progression.lastDailyBonusDate !== todayKey();
+    const themeRows = THEMES.map(t => {
+      const owned = state.styles.unlockedThemes.includes(t.id);
+      const act = state.styles.theme === t.id;
+      return `<button type="button" class="list-row ${act ? 'me' : ''}" data-theme-pick="${t.id}">
+        <div class="row-avatar" style="background:${t.swatch}"></div>
+        <div class="row-main"><div class="row-title">${t.name}</div><div class="row-sub">${act ? 'Active' : (owned ? 'Owned' : `${fmt(t.cost)} coins`)}</div></div>
+        <span class="row-val ${owned ? 'plain' : ''}">${act ? 'On' : (owned ? 'Use' : fmt(t.cost))}</span>
+      </button>`;
+    }).join('');
+
+    elSheetBody.innerHTML = `
+      <div class="list-row">
+        <div class="row-main"><div class="row-title">Balance</div><div class="row-sub">Fake coins earned in game</div></div>
+        <div class="row-val">${coinSvg(16)} ${fmt(state.progression.coins)}</div>
+      </div>
+      <button type="button" class="list-row" id="dailyBonusBtn" style="opacity:${canBonus ? 1 : .55}">
+        <div class="row-main"><div class="row-title">Daily bonus</div><div class="row-sub">${canBonus ? 'Claim 250 free coins' : 'Claimed today'}</div></div>
+        <span class="row-val">${canBonus ? 'Claim' : '—'}</span>
+      </button>
+      <div class="sec-label">Accent theme</div>
+      ${themeRows}
+      <div class="sec-label">Equation numerals</div>
+      <div class="seg" id="segWeight">
+        <div class="seg-thumb"></div>
+        <button type="button" class="${state.styles.numWeight !== 'wide' ? 'active' : ''}" data-nw="light">Light 300</button>
+        <button type="button" class="${state.styles.numWeight === 'wide' ? 'active' : ''}" data-nw="wide">Crisp 400</button>
+      </div>
+    `;
+    $('dailyBonusBtn').addEventListener('click', () => {
+      if (!canBonus) { showToast('Claimed today'); return; }
+      state.progression.coins += 250;
+      state.progression.lastDailyBonusDate = todayKey();
+      saveState(); showToast('+250 coins'); renderSheet('styles', true);
+    });
+    elSheetBody.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => {
+      const t = THEMES.find(x => x.id === b.dataset.themePick);
+      if (!t) return;
+      if (state.styles.unlockedThemes.includes(t.id)) {
+        state.styles.theme = t.id; saveState(); applyTheme(); renderSheet('styles', true);
+      } else if (state.progression.coins >= t.cost) {
+        state.progression.coins -= t.cost;
+        state.styles.unlockedThemes.push(t.id);
+        state.styles.theme = t.id;
+        saveState(); applyTheme(); showToast(`${t.name} unlocked`); renderSheet('styles', true);
+      } else showToast('Need more coins');
+    }));
+    elSheetBody.querySelectorAll('[data-nw]').forEach(b => b.addEventListener('click', () => {
+      state.styles.numWeight = b.dataset.nw;
+      saveState();
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      positionSegThumb(b.parentElement, true);
+    }));
+  }
+
+  /* =========================================================================
+     EVENTS
+     ========================================================================= */
+  elRingBtn.addEventListener('click', () => {
+    if (mode === 'playing' || mode === 'paused') togglePause();
+    else openSheet('profile', false);
+  });
+  elPauseBtn.addEventListener('click', () => togglePause());
+  elMenuBtn.addEventListener('click', () => openSheet('menu', false));
+  elStartBtn.addEventListener('click', () => startRun());
+  elIdleSettingsBtn.addEventListener('click', () => openSheet('settings', false));
+  elResumeBtn.addEventListener('click', () => togglePause());
+  elEndRunBtn.addEventListener('click', () => finishRun());
+  elSheetBackdrop.addEventListener('click', () => closeSheet());
+  elSheetBack.addEventListener('click', () => goBackSheet());
+
+  elQuickDurSeg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    state.config.duration = Number(b.dataset.dur);
+    saveState();
+    syncQuickDuration(true);
+    updateMidMeta();
+  }));
+
+  window.addEventListener('resize', () => {
+    positionSegThumb(elQuickDurSeg, false);
+    elSheetBody.querySelectorAll('.seg').forEach(s => positionSegThumb(s, false));
+  });
+
+  window.addEventListener('keydown', e => {
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    if (e.key === 'Escape') {
+      if (activeSheet) { closeSheet(); return; }
+      if (mode === 'playing' || mode === 'paused') { e.preventDefault(); togglePause(); }
+      return;
+    }
+    if ((e.key === 'p' || e.key === 'P') && !activeSheet) {
+      if (mode === 'playing' || mode === 'paused') { e.preventDefault(); togglePause(); }
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && !activeSheet) {
+      if (mode === 'idle' || mode === 'results') { e.preventDefault(); startRun(); }
+      else if (mode === 'paused') { e.preventDefault(); togglePause(); }
+      return;
+    }
+    if (activeSheet) return;
+
+    if (/^[0-9]$/.test(e.key)) {
+      if (mode === 'idle') { e.preventDefault(); startRun(e.key); }
+      else if (mode === 'playing') { e.preventDefault(); handleDigit(e.key); }
+      return;
+    }
+    if (e.key === 'Backspace' && mode === 'playing') {
+      e.preventDefault();
+      handleBackspace();
+      return;
+    }
+    if (e.key === '-' && mode === 'playing' && state.config.negatives) {
+      e.preventDefault();
+      handleSignToggle();
+    }
+  });
+
+  /* =========================================================================
+     BOOT CHOREOGRAPHY
+     ========================================================================= */
+  function init() {
+    applyTheme();
+    buildKeypad();
+    updateRingIdle();
+    updateMidMeta();
+    setPanelState('idle');
+    syncQuickDuration(false);
+
+    if (!reducedMotion()) {
+      elTopBar.animate([
+        { translate: '0px -10px', opacity: 0 },
+        { translate: '0px 0px', opacity: 1 }
+      ], { duration: 480, easing: 'cubic-bezier(.2,1,.3,1)' });
+
+      if (elBrandPath.getTotalLength) {
+        const len = elBrandPath.getTotalLength();
+        elBrandPath.style.strokeDasharray = `${len}`;
+        elBrandPath.style.strokeDashoffset = `${len}`;
+        elBrandPath.animate([
+          { strokeDashoffset: len },
+          { strokeDashoffset: 0 }
+        ], { duration: 750, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'forwards' });
+      }
+
+      elStageWord.animate([
+        { translate: '0px 14px', scale: 0.96, opacity: 0 },
+        { translate: '0px 0px', scale: 1, opacity: 1 }
+      ], { duration: 560, easing: 'cubic-bezier(.2,1,.3,1)' });
+
+      elPanel.animate([
+        { translate: '0px 28px', opacity: 0 },
+        { translate: '0px 0px', opacity: 1 }
+      ], { duration: 620, easing: 'cubic-bezier(.2,1,.3,1)' });
+
+      [elStartBtn, elQuickDurSeg, elIdleSettingsBtn].forEach((el, i) => {
+        el.animate([
+          { translate: '0px 18px', scale: 0.9, opacity: 0 },
+          { translate: '0px 0px', scale: 1, opacity: 1 }
+        ], { duration: 520, delay: 90 + i * 65, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'backwards' });
+      });
+    }
+  }
+
+  window.__suspend = () => { if (mode === 'playing') togglePause(); };
+  window.__prize = d => { state.progression.coins += d.coins; saveState(); showToast(`Last month #${d.place} · +${fmt(d.coins)} coins`); PB.prizeDone(d); };
+  init();
+  repStats();
+  PB.hello();
+  state.profile.unlockedAvatars.forEach(id => PB.unlock('radix:' + id));
+})();
+</script>
+</body>
+</html>
