@@ -37,7 +37,7 @@ Only three games stay loaded. Before the shell unloads the least recently used o
 - Plain JS, no framework. Fake coins only, no purchases.
 
 ## Style
-Every screen works on phone, tablet and desktop. The home screen and sheets switch at 700px wide and 600px high (`WIDE` in the shell); phones keep the mobile layout.
+Every screen works on phone, tablet and desktop. The home screen and sheets switch at 700px wide and 600px high (`WIDE` in the shell, a media query at the end of each game's styles); phones keep the mobile layout. On wide screens games use the full width, and sheets are centred windows with a close button.
 Black background, near-black curved bottom panel, big light type, system font, one gold accent and mint for selected. Motion eases out (`cubic-bezier(.2,1,.3,1)`), layout never jumps, cards flip in 3D and are swept off to the left, never faded. Short copy.
 
 ## Deploy (only when asked)

@@ -123,6 +123,21 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .lnm{flex:1;min-width:0}.lnm b{display:block;font-weight:500;font-size:17px;overflow:hidden;text-overflow:ellipsis}.lnm small{color:#9a9ca1;font-size:13px}.lxp{color:#f3c36a;font-size:16px}
 #toast{position:fixed;left:50%;top:calc(var(--safe-top,env(safe-area-inset-top,0px)) + 16px);transform:translate(-50%,-20px);background:#2f2f34;color:#fff;padding:12px 20px;border-radius:24px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;z-index:9;font-size:16px;max-width:86vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.xb{display:none}
+@media (hover:hover){.rb:hover{background:#ffffff26}.tl:hover{background:#38383e}.ab:hover{background:#ffffff2b}}
+/* tablet and desktop, same limits as the shell: full-width table, sheets are centred windows. Phones never get here. */
+@media (min-width:700px) and (min-height:600px){
+.xb{display:grid;place-items:center;position:absolute;top:14px;right:16px;width:44px;height:44px;border-radius:50%;background:#ffffff17;z-index:2}
+#app{max-width:none}.top{padding:22px 32px 0}
+#panel::before{border-radius:50% 50% 0 0/70px 70px 0 0}
+#sheet{display:grid;place-items:center;padding:calc(var(--safe-top,0px) + 24px) 24px 24px}
+.sh{position:relative;top:auto;left:auto;right:auto;bottom:auto;width:100%;max-width:680px;height:100%;max-height:min(780px,100%);border-radius:36px;animation-name:in}
+.sh:has(.tg){height:auto}.tg{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.grab{height:44px}.sh:has(.tg) .grab{height:66px}.sbody{padding:0 32px 32px}
+#opps{width:100%;max-width:900px;margin:0 auto}#acts{gap:20px}
+#sl{left:calc(50% - 270px)}#sr{right:calc(50% - 270px)}}
+@media (min-width:700px) and (min-height:720px){.op{--as:11cqh}.av{width:11cqh;height:11cqh}#opps{height:calc(11cqh + 78px)}.op b{font-size:16px;line-height:20px}.op u{font-size:15px;line-height:18px}.op small{font-size:13px}
+#app{--oc:7.6cqh}#mid{--bd:min(14cqh,calc(24cqh - 92px),150px)}#board{gap:10px}#info{font-size:14px;height:18px}#status{font-size:18px}.sd{font-size:14px}.sd b{font-size:20px;line-height:24px}#hn{font-size:17px}.big{font-size:clamp(50px,8.5cqh,80px)}}
 </style>
 </head>
 <body>
@@ -301,7 +316,8 @@ const COL=['#3da97b','#1a8bc9','#6a5be0','#d6407f','#d17d35','#1f9e9a','#cf4a42'
 function quick(k){const h=S.T.h,pot=KE.total(S.T)+L.call;return k=='max'?L.max:Math.max(L.min,Math.min(L.max,Math.round((h.bet+pot*(k=='half'?.5:1))/5)*5))}
 function openRaise(){const bb=S.T.h.bb,set=new Set([L.min,quick('half'),quick('pot'),L.max]);let v=L.min;while(v<L.max&&set.size<18){set.add(v);v+=Math.max(bb,Math.round(v*.3/bb)*bb)}
  opts=[...set].filter(x=>x>=L.min&&x<=L.max).sort((a,b)=>a-b);$('chips').innerHTML=opts.map((x,i)=>'<div class="chip" data-i="'+i+'" style="--c:'+(x==L.max?'#555a63':COL[i%COL.length])+'">'+(x==L.max?'All-in':short(x))+'</div>').join('');setIdx(0);zone('raise')}
-function lay(){[...$('chips').children].forEach((e,k)=>{const d=k-cpos,a=Math.abs(d),s=a<=1?1-.34*a:a<=2?.66-.2*(a-1):.42,x=Math.sign(d)*(Math.min(a,1)*88+Math.max(0,Math.min(a,2)-1)*62+Math.max(0,a-2)*44);e.style.transform='translateX('+x+'px) scale('+s+')';e.style.opacity=a>2.6?0:1;e.style.zIndex=20-Math.round(a)})}
+const BIG=matchMedia('(min-width:700px) and (min-height:600px)');
+function lay(){[...$('chips').children].forEach((e,k)=>{const d=k-cpos,a=Math.abs(d),s=a<=1?1-.34*a:a<=2?.66-.2*(a-1):.42,x=Math.sign(d)*(Math.min(a,1)*88+Math.max(0,Math.min(a,2)-1)*62+Math.max(0,a-2)*(BIG.matches?50:44));e.style.transform='translateX('+x+'px) scale('+s+')';e.style.opacity=a>(BIG.matches?5.4:2.6)?0:1;e.style.zIndex=20-Math.round(a)})}
 function setIdx(i){i=Math.max(0,Math.min(opts.length-1,i));if(opts[i]!=pick)hap(6);pick=opts[i];cpos=i;lay();$('rok').textContent=pick==L.max?'All-in '+fmt(pick):(S.T.h.bet?'Raise to ':'Bet ')+fmt(pick);document.querySelectorAll('#qk button').forEach(b=>b.classList.toggle('on',quick(b.dataset.q)==pick))}
 $('qk').onclick=e=>{const b=e.target.closest('button');if(b){$('chips').classList.add('snap');setIdx(opts.indexOf(quick(b.dataset.q)))}};
 $('rno').onclick=()=>zone('acts');$('rok').onclick=()=>{if(mode=='raise')mine({t:'raise',to:pick})};
@@ -313,7 +329,7 @@ $('rno').onclick=()=>zone('acts');$('rok').onclick=()=>{if(mode=='raise')mine({t
 let cur='',closing=0,tt=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3500)}
 function sheet(title,body,back){const sh=$('sh'),s=$('sheet'),old=sh.querySelector('.sbody'),top=old&&!s.hidden&&sh.dataset.k===cur?old.scrollTop:0;
- closing++;sh.style.transform=sh.style.transition=s.style.opacity=s.style.transition='';sh.innerHTML='<div class="grab"><i></i></div><div class="sbody">'+(title?'<div class="hd">'+(back?'<button class="bkb" data-go="menu" aria-label="Back">‹</button>':'<span></span>')+'<h2>'+title+'</h2><span></span></div>':'')+body+'</div>';sh.dataset.k=cur;s.hidden=false;if(top)sh.querySelector('.sbody').scrollTop=top}
+ closing++;sh.style.transform=sh.style.transition=s.style.opacity=s.style.transition='';sh.innerHTML='<button class="xb" data-x aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" stroke="#f4f4f4" stroke-width="2" stroke-linecap="round"><path d="M2 2l12 12M14 2L2 14"/></svg></button><div class="grab"><i></i></div><div class="sbody">'+(title?'<div class="hd">'+(back?'<button class="bkb" data-go="menu" aria-label="Back">‹</button>':'<span></span>')+'<h2>'+title+'</h2><span></span></div>':'')+body+'</div>';sh.dataset.k=cur;s.hidden=false;if(top)sh.querySelector('.sbody').scrollTop=top}
 function closeSheet(){const s=$('sheet'),sh=$('sh');if(s.hidden)return;const id=++closing;sh.style.transition='transform .28s cubic-bezier(.5,0,.9,.4)';sh.style.transform='translateY(100%)';s.style.transition='opacity .28s';s.style.opacity='0';setTimeout(()=>{if(id===closing)s.hidden=true},300)}
 const menuHtml=()=>'<div class="tg">'+[['set','settings','Settings'],['rank','hands','Hand rankings'],['stats','stats','Stats',S.st.hands?fmt(S.st.hands)+' hands':''],['lb','trophy','Leaderboard','Monthly prizes'],['home','deck','Deck','All games']].map(m=>'<button class="tl" data-go="'+m[0]+'">'+PB.ic(m[1],60)+m[2]+(m[3]?'<small>'+m[3]+'</small>':'')+'</button>').join('')+'</div>';
 function setHtml(){const c=S.cfg,seg=(k,a)=>'<div class="seg">'+a.map((x,i)=>'<button data-set="'+k+'" data-v="'+i+'" class="'+(c[k]==i?'on':'')+'">'+x+'</button>').join('')+'</div>',row=(l,s,x)=>'<div class="rw"><span>'+l+(s?'<small>'+s+'</small>':'')+'</span>'+x+'</div>';
@@ -331,7 +347,7 @@ function go(n){if(n=='home'){closeSheet();return PB.home()}cur=n;if(n=='menu')sh
  else if(n=='lb'){sheet('Leaderboard','<div id="lbx"><div class="cnt">Loading…</div></div>',1);PB.lb(d=>{if(cur=='lb'&&$('lbx'))$('lbx').innerHTML=lbHtml(d)})}}
 $('sh').onclick=e=>{const b=e.target.closest('[data-go],[data-set],[data-act]');if(!b)return;const d=b.dataset;if(d.go)go(d.go);else if(d.set){S.cfg[d.set]=+d.v;save();hintKey='';handText();go('set')}else if(d.act=='prof')PB.openProfile();
  else if(d.act=='reset'){if(!d.s){d.s=1;b.textContent='Tap again to confirm';return}const c=S.cfg;S=DEF();S.cfg=c;save();closeSheet();lobby()}};
-$('sheet').onclick=e=>{if(e.target.id=='sheet')closeSheet()};$('menu').onclick=()=>go('menu');$('lvl').onclick=()=>go('stats');
+$('sheet').onclick=e=>{if(e.target.id=='sheet'||e.target.closest('[data-x]'))closeSheet()};$('menu').onclick=()=>go('menu');$('lvl').onclick=()=>go('stats');
 (()=>{let y0=0,t0=0,dy=0,on=false;const sh=$('sh'),s=$('sheet');
  sh.addEventListener('pointerdown',e=>{if(!e.target.closest('.grab'))return;on=true;y0=e.clientY;t0=e.timeStamp;dy=0;sh.style.transition='none';s.style.transition='none';try{sh.setPointerCapture(e.pointerId)}catch(_){}});
  sh.addEventListener('pointermove',e=>{if(!on)return;dy=Math.max(0,e.clientY-y0);sh.style.transform='translateY('+dy+'px)';s.style.opacity=String(1-Math.min(.7,dy/Math.max(1,sh.offsetHeight)))});

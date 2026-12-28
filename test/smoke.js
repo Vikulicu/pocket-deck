@@ -10,6 +10,29 @@ async function open(b, w, h, touch) {
   return p;
 }
 const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
+const LAPTOP = [1280, 620]; // short window, only the games are checked
+// Inside a running game: full width on tablet and desktop, a phone-width column otherwise; buttons and text on screen and not on top of each other; the menu opens and closes.
+const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'] };
+// waits until nothing with an end is still moving (endless idle animations don't count)
+const still = f => f.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { polling: 100, timeout: 15000 });
+async function fits(p, id, w, h) {
+  const f = await (await p.evaluateHandle(id => frames[id], id)).asElement().contentFrame(), tag = w + 'x' + h + ' ' + id + ' ', wide = w >= 700 && h >= 600; await p.waitForTimeout(100);
+  if (id === 'kicker') { await f.evaluate('S.cfg.spd = 2'); await f.click('[data-e=sit]'); await f.waitForFunction(`mode === 'acts' || mode === 'end'`, null, { timeout: 30000 }); }
+  await still(f);
+  const bad = await f.evaluate(([parts, wide]) => {
+    const r = s => document.querySelector(s).getBoundingClientRect(), out = [], a = r('#app');
+    if (Math.abs(a.width - (wide ? innerWidth : Math.min(520, innerWidth))) > 1) out.push('app is ' + a.width + ' wide');
+    const box = parts.map(s => [s, r(s)]).filter(x => x[1].width && x[1].height);
+    for (const [s, b] of box) if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(s + ' off screen');
+    box.forEach(([s, b], i) => box.slice(i + 1).forEach(([t, c]) => { const x = Math.min(b.right, c.right) - Math.max(b.left, c.left), y = Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top); if (x > 1 && y > 1.5) out.push(s + ' over ' + t + ' by ' + Math.round(y)); }));
+    return out;
+  }, [PARTS[id].filter(s => wide || s !== '#stageWord'), wide]);
+  check(!bad.length, tag + 'layout' + (bad.length ? ' [' + bad.join(', ') + ']' : ''));
+  await f.click({ riffle: '#menu', kicker: '#menu', nona: '#btn-menu', radix: '#menuBtn' }[id]); await p.waitForTimeout(100); await still(f);
+  const s = await f.evaluate(() => { const r = document.querySelector('.sbody,.sheet-body').parentElement.getBoundingClientRect(); return [r.left, innerWidth - r.right, r.top, innerHeight - r.bottom]; });
+  check(Math.abs(s[0] - s[1]) < 2 && s[2] >= 0 && (wide ? Math.abs(s[2] - s[3]) < 14 && s[3] > 20 : Math.abs(s[3]) < 2), tag + (wide ? 'menu is a centred window' : 'menu is a bottom sheet'));
+  if (wide) { check(await f.evaluate(() => { const x = document.querySelector('.xb').getBoundingClientRect(); return [...document.querySelectorAll('.tl,.menu-tile')].every(t => { const r = t.getBoundingClientRect(); return r.top >= x.bottom || r.right <= x.left; }); }), tag + 'close button is clear of the menu'); await f.click('.xb'); await p.waitForTimeout(350); await still(f); check(await f.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !e.closest('#sheet,.sheet-overlay,#sheet-backdrop'); }), tag + 'close button'); }
+}
 async function games(b, w, h) {
   const p = await open(b, w, h, false), ids = await p.evaluate('DECK.map(m=>m.id)');
   check(await p.evaluate('safe.top') === 0, w + 'x' + h + ' desktop keeps its top');
@@ -17,6 +40,7 @@ async function games(b, w, h) {
     await p.evaluate(i => { pos = i; layout(); }, i); await p.waitForTimeout(600);
     await p.click('#play'); await p.waitForFunction(id => active === id && !!loaded[id] && !deckBusy, ids[i]);
     check(await p.evaluate(id => active === id && !!loaded[id], ids[i]), w + 'x' + h + ' ' + ids[i]);
+    await fits(p, ids[i], w, h);
     await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy');
   }
   await p.context().close();
@@ -28,14 +52,14 @@ async function safeTop(b, w, h) {
   await p.waitForFunction(n => Object.keys(loaded).length === n, ids.length);
   const read = async () => { const o = [await p.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--safe-top')`)];
     for (const f of p.frames().slice(1)) o.push(await f.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--safe-top')`)); return o; };
-  const all = (a, v) => a.length === ids.length + 1 && a.every(x => x.trim() === v);
-  check(all(await read(), '6px'), tag + 'windowed');
+  const all = async v => { for (let i = 0; i < 50; i++) { const a = await read(); if (a.length === ids.length + 1 && a.every(x => x.trim() === v)) return true; await p.waitForTimeout(100); } return false; };
+  check(await all('6px'), tag + 'windowed');
   await p.click('#bfs'); await p.waitForTimeout(500);
-  check(await p.evaluate('!!document.fullscreenElement') && all(await read(), '36px'), tag + 'fullscreen');
+  check(await all('36px') && await p.evaluate('!!document.fullscreenElement'), tag + 'fullscreen');
   await p.evaluate(() => { document.getElementById('sp').style.height = '48px'; }); await p.waitForTimeout(300);
-  check(all(await read(), '48px'), tag + 'bigger inset');
+  check(await all('48px'), tag + 'bigger inset');
   await p.evaluate(() => { document.getElementById('sp').style.height = ''; return document.exitFullscreen(); }); await p.waitForTimeout(500);
-  check(all(await read(), '6px'), tag + 'back to windowed');
+  check(await all('6px'), tag + 'back to windowed');
   await p.context().close();
 }
 // Plays Kicker, reloading in the middle of hands: the saved hand must come back unchanged and chips must add up.
@@ -98,13 +122,13 @@ async function unload(b) {
   await p.context().close();
 }
 // Reloads Riffle at random moments of a hand: same cards, and the balance always adds up.
-async function riffle(b) {
+async function riffle(b, when) {
   const p = await open(b, 412, 892, true), S = `JSON.parse(localStorage.getItem('riffle-1'))`; let same = true, sums = true, hands = 0, reloads = 0;
   const enter = async () => { await p.evaluate(`openGame('riffle')`); await p.waitForFunction('loaded.riffle && !deckBusy'); return p.frames().at(-1); };
   const still = f => f.waitForFunction(`st === 'bet' || st === 'play'`, null, { timeout: 20000 }), shoe = () => p.evaluate(`(h => h && h.shoe)(${S}.hand)`), cards = f => f.evaluate('enc(dh) + "|" + hands.map(h => enc(h.c)).join("|")');
   const back = async () => { reloads++; await p.reload(); await p.waitForTimeout(500); return enter(); };
   let f = await enter();
-  for (const when of ['deal', 'play', 'hit', 'stand', 'dbl', 'split']) {
+  {
     await still(f); const bal = await f.evaluate('S.bal');
     // a fixed shoe: player 8 8, dealer 6 10, then small cards, so every decision is possible
     await f.evaluate(() => { newShoe(); shoe.push(...dec('2♠ 3♠ 5♦ 4♣ 2♦ 3♥ 4♦ 2♣ T♠ 8♦ 6♣ 8♠'.replace('T', '10'))); round(); });
@@ -119,7 +143,7 @@ async function riffle(b) {
     if (await p.evaluate(`${S}.hand`) !== null || ![0, 1, 2].includes(d / bet)) sums = false;
     f = await back(); await still(f); if (await f.evaluate('S.bal') !== end) sums = false;
   }
-  check(same, 'riffle resumes the same hand after ' + reloads + ' reloads, ' + hands + ' hands'); check(sums, 'riffle pays every hand once');
+  check(same && hands === 1, 'riffle resumes the same hand, reload after ' + when + ', ' + reloads + ' reloads'); check(sums, 'riffle pays once, reload after ' + when);
   await p.context().close();
 }
 (async () => {
@@ -129,7 +153,7 @@ async function riffle(b) {
   const b = await chromium.launch();
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    await Promise.all([...SIZES.map(s => games(b, ...s)), ...SIZES.map(s => home(b, ...s)), unload(b), riffle(b), safeTop(b, 412, 892), kicker(b, 2, 0), kicker(b, 2, 1), kicker(b, 2, 2)]);
+    await Promise.all([...SIZES.concat([LAPTOP]).map(s => games(b, ...s)), ...SIZES.map(s => home(b, ...s)), unload(b), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => riffle(b, w)), safeTop(b, 412, 892), kicker(b, 2, 0), kicker(b, 2, 1), kicker(b, 2, 2)]);
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   console.log(fail ? fail + ' problem(s)' : 'all good'); process.exit(fail ? 1 : 0);
 })();
