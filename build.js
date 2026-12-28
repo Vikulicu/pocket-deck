@@ -4,7 +4,8 @@ const at = p => path.join(__dirname, p), read = p => fs.readFileSync(at(p), 'utf
 const games = {};
 for (const f of fs.readdirSync(at('src/games')).sort()) if (f.endsWith('.html')) {
   const id = f.slice(0, -5), eng = 'src/games/' + id + '.engine.js'; // optional: rules kept apart so tests can load them
-  games[id] = read('src/games/' + f).replace('/*__KIT_CSS__*/', () => read('src/kit/kit.css')).replace('/*__KIT_JS__*/', () => read('src/kit/kit.js')).replace('<!--KIT_TOP-->', () => read('src/kit/top.html'));
+  games[id] = read('src/games/' + f).replace('/*__KIT_CSS__*/', () => read('src/kit/kit.css')).replace('/*__KIT_JS__*/', () => read('src/kit/kit.js')).replace('<!--KIT_TOP-->', () => read('src/kit/top.html'))
+    .replace('/*__CARDS_CSS__*/', () => read('src/kit/cards.css')).replace('/*__CARDS_JS__*/', () => read('src/kit/cards.js'));
   if (fs.existsSync(at(eng))) games[id] = games[id].replace('/*__ENGINE__*/', () => read(eng));
 }
 const icons = {}; let kb = 0;

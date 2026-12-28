@@ -201,6 +201,12 @@ export const ICONS = {
       cells.forEach(([u, v], i) => { const o = at(puff(s, .72, .15, plastic(c, { roughness: .2, clearcoat: 1 })), u * 1.08, v * 1.08); if (i % 2) o.rotation.z = PI; g.add(o); }); return at(g, x, y, z, a); };
     return group(part('#ff6f98', [[0, 0], [0, 1], [0, 2], [1, 0]], -1.62, -1.3, 0, 0), part('#23b9c4', [[0, 0], [1, 0], [1, 1]], .54, -1.3, 0, 0), part('#f6e8d2', [[0, 0]], -.54, -.22, 0, 0), part('#4f7dff', [[0, 0], [0, 1], [-1, 1]], .66, .98, .3, -.13));
   },
+  // a house of cards: two tents, a card across them and a third tent on top
+  patience() {
+    const leaf = (c, s, x, y) => { const g = back(c); g.scale.setScalar(.72); g.rotation.set(0, s * PI / 2, 0); const h = group(g); h.rotation.z = s * .44; h.position.set(x + s * .46, y, 0); return h; }, tent = (x, y, c) => group(leaf(c, -1, x, y), leaf(c, 1, x, y));
+    const flat = back('#5b6cff'); flat.scale.set(.72, .8, .72); flat.rotation.set(-PI / 2, 0, PI / 2); flat.position.set(0, .02, 0);
+    const g = group(tent(-.98, -.95, '#ff5f9a'), tent(.98, -.95, '#ff5f9a'), flat, tent(0, 1.08, C.gold)); g.rotation.y = -.4; return g;
+  },
   // two sheets of card folding into one another, a corner turned over on each
   twofold() {
     const sheet = (s, c, flap, t) => { const h = s / 2, f = s * .3, d = .5, g = group(puff(rounded([[-h, h], [h - f, h], [h, h - f], [h, -h], [-h, -h]], .24), d, .16, plastic(c)));
