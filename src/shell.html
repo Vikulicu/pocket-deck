@@ -129,17 +129,18 @@ button:focus-visible,#trk:focus-visible{outline:2px solid var(--mint);outline-of
 const GAMES=/*__GAMES__*/;
 window.ICONS=/*__ICONS__*/; /* rendered by tools/render-icons.js; the games read these from the shell */
 const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+ICONS[n]+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
-const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1',twofold:'twofold-1',sweep:'sweep-1'};
+const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1',twofold:'twofold-1',sweep:'sweep-1',fourfall:'fourfall-1'};
 /* deck order: puzzles first, card games last. Favourites move ahead of it, see DECK. lb: what a leaderboard row says under the name. */
 const META=[
  {id:'nona',name:'Nona',sub:'Sudoku'},
  {id:'radix',name:'Radix',sub:'Mental math'},
  {id:'twofold',name:'Twofold',sub:'Merge tiles',lb:r=>'tile '+fmt(r.top)+' · best '+fmt(r.best)},
  {id:'sweep',name:'Sweep',sub:'Minesweeper',lb:r=>{const t=r.times||[],i=t[2]?2:t[1]?1:0,s=Math.floor(t[i]/1000);return ic('flame',15)+' '+fmt(r.streak)+' · '+fmt(r.best)+(r.best==1?' win':' wins')+(t[i]?' · '+['Easy','Medium','Hard'][i]+' '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'')}},
+ {id:'fourfall',name:'Fourfall',sub:'Four in a row',lb:r=>ic('flame',15)+' '+fmt(r.streak)+' · '+fmt(r.best)+(r.best==1?' win':' wins')},
  {id:'riffle',name:'Riffle',sub:'Blackjack'},
  {id:'kicker',name:'Kicker',sub:'Poker'}];
 const GN=Object.fromEntries(META.map(m=>[m.id,m.name]));
-const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500],twofold:[10000,6000,4000,2500,1500],sweep:[10000,6000,4000,2500,1500]};
+const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500],twofold:[10000,6000,4000,2500,1500],sweep:[10000,6000,4000,2500,1500],fourfall:[10000,6000,4000,2500,1500]};
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),fmt=n=>Math.round(+n||0).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -359,7 +360,8 @@ const art={riffle:scene('#3a2a5c',[['cardace',34,37,62,-10],['cardjack',65,38,62
  nona:scene('#12503f',[['board',50,42,78]]),
  radix:scene('#3b2f78',[['abacus',50,42,80]]),
  twofold:scene('#2b3a86',[['twofold',50,42,80]]),
- sweep:scene('#6b3424',[['sweep',50,42,80]])};
+ sweep:scene('#6b3424',[['sweep',50,42,80]]),
+ fourfall:scene('#5d2a6b',[['fourfall',50,42,80]])};
 function buildDeck(){$('deck').innerHTML=META.map(m=>'<div class="dc" data-id="'+m.id+'"><div class="art">'+art[m.id]+'</div><span class="st"></span><span class="live" hidden>Open</span><div class="cap"><h2>'+m.name+'</h2><small>'+m.sub+'</small></div></div>').join('');cards={};[...$('deck').children].forEach(c=>{cards[c.dataset.id]=c});DECK=order()}
 function paintDeck(){Object.keys(cards).forEach(id=>{const c=cards[id],s=P.games[id];c.querySelector('.st').textContent=s?'Lv '+(s.level||1)+' · '+fmt(s.xp)+' XP':'';c.querySelector('.live').hidden=!loaded[id]})}
 const WIDE=matchMedia('(min-width:700px) and (min-height:600px)'),cardW=()=>{const c=$('deck').firstChild;return c?c.offsetWidth:260},stepW=()=>cardW()*(WIDE.matches?.97:.66);

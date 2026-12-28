@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fourfall</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/*__KIT_CSS__*/
+/* --u is one cell. The board is seven open lanes; above them one row where the next disc hovers. */
+:root{--accent:#f08be0}
+#app{--ph:138px;--ih:112px;--u:min(calc(95cqw/7),calc((100cqh - 62px - var(--ih) - var(--ph) - 14px)/7))}
+#info{flex:none;height:var(--ih);display:grid;grid-template:1fr 40px/1fr 1fr;padding:0 22px}
+.side{display:flex;align-items:center;gap:12px;min-width:0;opacity:.55;transition:opacity .3s}.side.on{opacity:1}#s2{flex-direction:row-reverse;text-align:right}
+.side .d{position:relative;width:38px;height:38px;flex:none;transform:none}.side span{min-width:0;font-size:15px;color:#b9bbc0;white-space:nowrap}.side b{display:block;font-weight:300;font-size:30px;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}
+#say{grid-column:1/-1;text-align:center;font-size:27px;font-weight:300;line-height:36px;white-space:nowrap}
+#stage{flex:1;min-height:0;display:grid;place-items:center;touch-action:none;cursor:pointer}
+#bd{position:relative;width:calc(var(--u)*7);height:calc(var(--u)*7)}
+.ln{position:absolute;left:calc(var(--c)*var(--u));bottom:0;width:var(--u);height:calc(var(--u)*6);cursor:pointer}
+.ln::before{content:"";position:absolute;inset:0 calc(var(--u)*.035);border-radius:calc(var(--u)*.47);background:radial-gradient(circle,#33343f 0 calc(var(--u)*.045),#0000 calc(var(--u)*.055)) center bottom/100% var(--u),linear-gradient(#111217,#1b1c24);transition:filter .2s}
+.ln.at::before{filter:brightness(1.4)}.ln.no{animation:no .3s}@keyframes no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.ln:focus-visible{outline:none}
+/* player 1 plays rings, player 2 full discs: the shape tells them apart without the colour */
+.d{--s:calc(var(--u)*.86);position:absolute;left:calc((var(--c) + .07)*var(--u));bottom:calc((var(--r) + .07)*var(--u));width:var(--s);height:var(--s);border-radius:50%;pointer-events:none}
+.d::before{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(160deg,#ffffff42,#fff0 45%,#0000 60%,#00000038),var(--k);transition:opacity .4s}
+.p1{--k:var(--k1)}.p2{--k:var(--k2)}
+.p1::before{-webkit-mask:radial-gradient(circle,#0000 27%,#000 29%);mask:radial-gradient(circle,#0000 27%,#000 29%)}
+.p2::after{content:"";position:absolute;inset:17%;border-radius:50%;border:1.5px solid #0000002e;transition:opacity .4s}
+.win .d:not(.hit):not(#next)::before,.win .d:not(.hit)::after{opacity:.3}
+.hit::before{inset:4%}.hit{z-index:1;animation:hit .5s var(--ease) calc(var(--i)*70ms) backwards;outline:calc(var(--u)*.05) solid #fff;outline-offset:calc(var(--u)*-.02)}@keyframes hit{from{transform:scale(1.18);outline-color:#fff0}}
+#next{--r:6;transition:left .16s var(--ease),opacity .2s}#next.off{opacity:0}#next.dim{opacity:.28}
+#next.key{outline:2px solid var(--mint);outline-offset:2px}
+#ghost{background:none;border:2px dashed #ffffff4d}#ghost::before,#ghost::after{display:none}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#panel{height:var(--ph)}
+#ctl{position:absolute;left:0;right:0;bottom:0;height:var(--ph);display:grid;place-items:center}
+.zone{grid-area:1/1;display:flex;gap:16px;align-items:center;transition:opacity .3s,transform .45s var(--ease)}.zone.off{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+#zset{flex-direction:column;gap:9px}#zset>small{font-size:14px;color:var(--mut)}
+.lvs{display:flex;background:#ffffff12;border-radius:26px;padding:4px}.lvs button{width:80px;padding:10px 0;border-radius:22px;font-size:16px;color:#b9bbc0;transition:background .25s,color .25s}.lvs small{display:block;font-size:13px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}.lvs .on{background:#ffffff24;color:#fff}
+#new{width:78px}
+#zend{flex-direction:column;gap:11px}#zend .cnt{line-height:25px}
+.sw{display:flex;gap:6px}.sw .d{position:relative;left:0;bottom:0;--s:44px}
+@container (max-height:700px){#app{--ph:112px;--ih:94px}.side b{font-size:26px}.side .d{width:34px;height:34px}#info{grid-template-rows:1fr 36px}#say{font-size:24px;line-height:32px}#zend{gap:7px}#zend .pill{padding:12px 28px}#zend .rew{font-size:18px}#zset{gap:6px}.lvs button{padding:8px 0}}
+@media (min-width:700px) and (min-height:600px){
+#app{--ih:136px;--ph:150px;--u:min(calc(88cqw/7),calc((100cqh - 72px - var(--ih) - var(--ph) - 20px)/7))}
+#info{width:min(100%,680px);margin:0 auto}#say{font-size:34px;line-height:40px}.side{gap:16px}.side .d{width:50px;height:50px}.side b{font-size:38px}.side span{font-size:17px}.lvs button{width:112px}#new{width:86px}}
+/* landscape: the players sit left and right of the board, the turn left of the buttons, so the board gets the height */
+@media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
+#app{--ph:112px;--u:min(calc((100cqw - 400px)/7),calc((100cqh - 72px - var(--ph) - 14px)/7));display:grid;grid-template:72px 1fr var(--ph)/1fr auto 1fr}
+.top{grid-column:1/-1;padding-top:14px}#info{display:contents}#stage{grid-area:2/1/3/-1}
+.side,#s2{flex-direction:column;text-align:center;align-self:center;z-index:1;pointer-events:none;gap:14px;max-width:150px}.side .d{width:84px;height:84px;--u:98px}.side b{font-size:54px;margin-top:4px}
+#s1,#s2{grid-area:2/1/3/-1;justify-self:center;translate:calc(var(--u)*-1.75 - 25cqw)}#s2{translate:calc(var(--u)*1.75 + 25cqw)}
+#panel{grid-area:3/1/4/-1;height:auto}#ctl{position:static;height:auto;grid-area:3/2;z-index:1;padding-top:8px}
+#say{grid-area:3/1;align-self:center;justify-self:end;z-index:1;margin-right:clamp(16px,4cqw,70px);padding-top:8px;font-size:28px}
+#zend{flex-direction:row;gap:26px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <!--KIT_TOP-->
+ <div id="info">
+  <div class="side" id="s1"><i class="d p1"></i><span><b>0</b><u style="text-decoration:none"></u></span></div>
+  <div class="side" id="s2"><i class="d p2"></i><span><b>0</b><u style="text-decoration:none"></u></span></div>
+  <div id="say"></div>
+ </div>
+ <div id="stage"><div id="bd" role="group" aria-label="Board"></div><div id="live" aria-live="polite"></div></div>
+ <div id="panel"></div>
+ <div id="ctl">
+  <div class="zone off" id="zset"><div class="lvs"></div><small></small></div>
+  <div class="zone off" id="zplay"><button class="ab" id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button></div>
+  <div class="zone off" id="zend"></div>
+ </div>
+</div>
+<div id="sheet" hidden><div class="sh" id="sh"></div></div>
+<div id="toast"></div>
+<script>
+const GAME='fourfall',KEY='fourfall-1';
+/*__KIT_JS__*/
+/*__ENGINE__*/
+/* disc sets: name, price, colour of the rings, colour of the full discs */
+const SETS=[['Orchid',0,'#ee7fdc','#f3e6cf'],['Glacier',1500,'#58c8ee','#eef2f7'],['Thicket',1500,'#b9e05f','#8b74f0'],['Sherbet',4000,'#ff8f6b','#8ae6d3'],['Rosewood',4000,'#e2557f','#f2c8a4'],['Onyx',9000,'#f4f4f6','#70737f']];
+/* mode: 0 to 2 the bot's level, 3 two players. next: who starts the next game against a bot, and with two players.
+   two: games won by player 1 and 2. day: XP already paid today. G.g is the position, G.seed all the luck the bot gets. */
+const DEF=()=>({mode:0,set:0,own:[0],next:[1,1],two:[0,0],day:{d:'',xp:0},st:{won:[0,0,0],lost:[0,0,0],drawn:[0,0,0]},G:null});
+const PAY=FourfallPay,LV=FB.LEVELS.map(l=>l.name),COLS=FR.W,duo=()=>S.G.mode==3;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},LIMIT='Daily limit reached. More XP tomorrow.';
+const LBSUB=r=>PB.ic('flame',15)+' '+fmt(r.streak||0)+' · '+fmt(r.best)+(r.best==1?' win':' wins');
+const statRows=()=>{const s=S.st;return LV.map((n,i)=>[s.won[i]+' of '+(s.won[i]+s.lost[i]+s.drawn[i]),'Won, '+n]).concat([[PAY.CAP-PAY.left(S.day,today())+' of '+PAY.CAP,'XP today'],[fmt(S.streak),'Wins in a row'],[fmt(S.bs),'Best streak this month'],[fmt(S.bw),'Wins this month']])};
+const MENU=[['sets','customize','Discs',()=>SETS[S.set][0]],['how','hint','How to play']];
+const SHEETS={set:['Settings',()=>row('Haptics','',seg('hap',['Off','On']))+row('Two-player score',S.two[0]+' : '+S.two[1],'<button class="sbt" data-act="two">Clear</button>')+RESET],
+ how:['How to play',()=>'<div class="cd"><small>Drop a disc into one of the seven lanes. First to line up four wins: across, upright or diagonal.</small></div><div class="cd"><small>Tap a lane, or hold and slide to aim. With keys: arrows aim, Space drops, 1 to 7 drop right away, N starts a new game.</small></div><div class="cd"><small>You take turns at starting. Easy overlooks things, Hard thinks many moves ahead.</small></div><div class="cd"><small>Wins against a bot pay '+PAY.WINS.join(', ')+' XP and twice that in coins, draws a third, up to '+PAY.CAP+' XP a day. Games with two players pay nothing.</small></div><div class="cd"><small>Your streak counts wins in a row. A draw keeps it. Giving up a game counts as a loss.</small></div>'],
+ sets:['Discs',()=>'<div class="pg">'+SETS.map((p,i)=>'<button class="pk'+(S.set==i?' on':'')+'" data-act="discs" data-i="'+i+'"><span class="sw" style="--k1:'+p[2]+';--k2:'+p[3]+'"><i class="d p1"></i><i class="d p2"></i></span>'+p[0]+'<small>'+(S.own.includes(i)?S.set==i?'In use':'Owned':PB.ic('coin',15)+fmt(p[1]))+'</small></button>').join('')+'</div>']};
+ACT.discs=b=>{const i=+b.dataset.i,p=SETS[i];if(!S.own.includes(i)){if(S.coins<p[1])return toast('You need '+fmt(p[1]-S.coins)+' more coins');if(!b.dataset.s){b.dataset.s=1;b.querySelector('small').textContent='Tap again to buy';return}S.coins-=p[1];S.own.push(i);hud()}S.set=i;save();look();go('sets')};
+ACT.two=()=>{S.two=[0,0];save();state();go('set')};
+const onReset=()=>{look();fresh_()};
+kit.load();
+/* ---------- drawing ---------- */
+const bd=$('bd'),lanes=[],next=document.createElement('i'),ghost=document.createElement('i');let aim=-1,keys=false;
+for(let c=0;c<COLS;c++){const l=document.createElement('button');l.className='ln';l.tabIndex=-1;l.style.setProperty('--c',c);l.dataset.c=c;bd.append(l);lanes.push(l)}
+next.id='next';ghost.id='ghost';ghost.className='d';next.className='d p1 off';bd.append(ghost,next);
+const look=()=>{const p=SETS[S.set],r=document.documentElement.style;r.setProperty('--k1',p[2]);r.setProperty('--k2',p[3])};
+function put(i,p){const e=document.createElement('i');e.className='d p'+p;e.dataset.i=i;e.style.setProperty('--c',i%COLS);e.style.setProperty('--r',i/COLS|0);bd.insertBefore(e,ghost);return e}
+function draw(){bd.querySelectorAll('.d[data-i]').forEach(e=>e.remove());S.G.g.b.forEach((p,i)=>{if(p)put(i,p)});mark();state()}
+/* the winning line stands out, everything else steps back */
+function mark(){const l=S.G.g.l;bd.classList.toggle('win',l.length>0);l.forEach((i,k)=>{const e=bd.querySelector('[data-i="'+i+'"]');e.style.setProperty('--i',k);e.classList.add('hit')})}
+/* falls faster and faster, bounces twice, a little */
+const CALM=matchMedia('(prefers-reduced-motion:reduce)');
+function fall(e,i){const n=FR.H-(i/COLS|0),t=145*Math.sqrt(n),h=.05*n,a=t*.42,b=t*.2,all=t+a+b,y=v=>({transform:'translateY(calc(var(--u)*'+-v+'))'}),down='cubic-bezier(.33,0,.67,.33)',up='cubic-bezier(.33,.67,.67,1)';if(CALM.matches)return 60;
+ e.animate([{...y(n),easing:down,offset:0},{...y(0),easing:up,offset:t/all},{...y(h),easing:down,offset:(t+a/2)/all},{...y(0),easing:up,offset:(t+a)/all},{...y(h*.25),easing:down,offset:(t+a+b/2)/all},{...y(0),offset:1}],{duration:all});return t}
+/* everything around the discs follows from S.G and from whether a disc is still in the air */
+const who=p=>duo()?'Player '+p:p==1?'You':LV[S.G.mode];
+const begun=()=>S.G.g.b.includes(1)||(duo()&&S.G.g.m.length>0);
+function state(){const G=S.G,g=G.g,over=g.w&&!air,z=over?'zend':begun()?'zplay':'zset';for(const k of['zset','zplay','zend'])$(k).classList.toggle('off',k!==z);
+ const pts=duo()?S.two:[S.st.won[G.mode],S.st.lost[G.mode]];
+ [1,2].forEach(p=>{const e=$('s'+p),up=air&&g.w&&g.w==p&&G.paid?1:0;e.classList.toggle('on',g.w?g.w==p||g.w==3:g.t==p);e.querySelector('b').textContent=pts[p-1]-up;e.querySelector('u').textContent=who(p)});
+ $('say').textContent=over?g.w==3?'A draw':duo()||g.w==2?who(g.w)+' wins':'You win':g.w?'\u00a0':duo()?who(g.t)+'’s turn':g.t==1?'Your turn':'Thinking…';
+ if(z=='zset'){$('zset').firstChild.innerHTML=LV.map((n,i)=>[n,'+'+PAY.WINS[i]+' XP']).concat([['2 players','No XP']]).map((x,i)=>'<button data-m="'+i+'" class="'+(G.mode==i?'on':'')+'" aria-pressed="'+(G.mode==i)+'">'+x[0]+'<small>'+x[1]+'</small></button>').join('');
+  $('zset').lastChild.textContent=!duo()&&!PAY.left(S.day,today())?LIMIT:(S.next[duo()?1:0]==1&&!duo()?'You start':who(S.next[duo()?1:0])+' starts')}
+ if(over)$('zend').innerHTML=(G.xp?'<div class="rew"><span>'+PB.ic('coin',22)+fmt(G.xp*2)+'</span><span class="xp">'+PB.ic('xp',22)+fmt(G.xp)+'</span></div>':duo()?'':PAY.reward(g,G.mode,1)?'<div class="cnt">'+LIMIT+'</div>':'')+'<button class="pill" data-new>New game</button>';
+ point()}
+/* the next disc hovers over the aimed lane, with a ring where it would land. It waits, dimmed, while it is not your turn. */
+function point(){const g=S.G.g,mine=turn(),show=aim>=0&&!g.w,i=show?FR.land(g,aim):-1;next.className='d p'+(duo()?g.t:1)+(show?mine?'':' dim':' off')+(keys?' key':'');if(show){next.style.setProperty('--c',aim);ghost.style.setProperty('--c',aim)}
+ ghost.hidden=!(mine&&i>=0);if(i>=0)ghost.style.setProperty('--r',i/COLS|0);lanes.forEach((l,c)=>{l.classList.toggle('at',show&&c==aim);const n=g.m.filter(x=>x==c).length;l.setAttribute('aria-label','Lane '+(c+1)+', '+(n==FR.H?'full':n+' of '+FR.H))})}
+/* ---------- playing ---------- */
+let air=false,landT=0,sayT=0;const turn=()=>!S.G.g.w&&!air&&(duo()||S.G.g.t==1);
+const tell=t=>{$('live').textContent=t};
+/* Counts and pays a finished game. The position, the coins and the "paid" mark go into the same save. */
+function settle(){const G=S.G,g=G.g;if(!g.w||G.paid)return;kit.roll();let xp=0;
+ if(duo()){if(g.w<3)S.two[g.w-1]++}
+ else{const p=PAY.pay(S.day,today(),PAY.reward(g,G.mode,1)),s=S.st,m=G.mode;xp=p.xp;S.day=p.day;S.xp+=xp;S.coins+=p.coins;
+  if(g.w==1){s.won[m]++;S.bw++;S.streak++;S.bs=Math.max(S.bs,S.streak)}else if(g.w==2){s.lost[m]++;S.streak=0}else s.drawn[m]++}
+ S.next[duo()?1:0]=3-S.next[duo()?1:0];S.G={...G,paid:1,xp}}
+function move(c){const g=FR.drop(S.G.g,c);if(!g)return false;const l=lv(),p=S.G.g.t,i=FR.land(S.G.g,c);S.G={...S.G,g};settle();save();
+ air=true;const t=fall(put(i,p),i);readyAt=performance.now()+t+260;state();hush();
+ landT=setTimeout(()=>{air=false;hap(8);tell(who(p)+': lane '+(c+1)+(g.w?'. '+(g.w==3?'A draw':who(g.w)+(who(g.w)=='You'?' win':' wins')):''));if(g.w){mark();hud();if(lv()>l)toast('Level '+lv());else if(S.G.xp&&!PAY.left(S.day,today()))toast(LIMIT);if(g.l.length&&(duo()||g.w==1)){hap([20,40,20]);confetti($('stage'),[SETS[S.set][2],SETS[S.set][3],'#6ee7b7','#fff'])}else if(g.w==2)hap([60,30,90])}state()},t+70);
+ think();return true}
+const hush=()=>{clearTimeout(sayT)};
+function drop(c){if(!turn()||sheetOpen())return;if(!move(c)){const l=lanes[c];if(!l)return;l.classList.remove('no');void l.offsetWidth;l.classList.add('no');hap([15,40,15]);hush();$('say').textContent='That lane is full';tell('Lane '+(c+1)+' is full');sayT=setTimeout(state,1300)}}
+/* ---------- the bot: one worker, reused. Every question has a number, so an answer to an old position is dropped. ---------- */
+let worker=null,noWorker=false,ask=0,asked=false,readyAt=0,dogT=0,answerT=0,away=false;
+const WORK=()=>{const u=URL.createObjectURL(new Blob(['const FR=('+FourfallRules+')(),FB=('+FourfallBot+')(FR);onmessage=e=>{const d=e.data,end=performance.now()+850;postMessage({n:d.n,c:FB.think(d.g,d.lv,d.seed,{go:()=>performance.now()<end}).c})}'],{type:'text/javascript'})),w=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000);return w};
+/* no worker: a short search on the page itself */
+const brief=()=>{const end=performance.now()+110;return FB.think(S.G.g,S.G.mode,S.G.seed,{go:()=>performance.now()<end}).c};
+function think(){const g=S.G.g;if(away||asked||g.w||duo()||g.t!=2)return;const n=++ask,at=performance.now()+(S.G.g.m.length?420:900);asked=true;
+ const done=c=>{if(n!==ask)return;clearTimeout(dogT);clearTimeout(answerT);answerT=setTimeout(()=>{if(n!==ask)return;asked=false;ask++;move(c)},Math.max(0,Math.max(readyAt,at)-performance.now()))},
+ own=()=>{if(n!==ask)return;kill();noWorker=true;answerT=setTimeout(()=>{if(n===ask)done(brief())},Math.max(0,readyAt-performance.now()))};
+ if(noWorker)return own();
+ try{if(!worker)worker=WORK();worker.onmessage=e=>{if(e.data.n===n)done(e.data.c)};worker.onerror=e=>{e.preventDefault&&e.preventDefault();own()};worker.postMessage({n,g,lv:S.G.mode,seed:S.G.seed});dogT=setTimeout(own,4000)}catch(e){own()}}
+function kill(){if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null}}
+/* forget the open question and finish what is moving. A busy worker is stopped, an idle one kept. */
+function halt(all){if(all||asked)kill();ask++;asked=air=false;[landT,answerT,dogT,sayT].forEach(clearTimeout)}
+/* ---------- starting and leaving games ---------- */
+function fresh_(){halt();const two=S.mode==3;S.G={g:FR.create(S.next[two?1:0]),mode:S.mode,seed:newSeed(),paid:0,xp:0};readyAt=0;save();draw();think()}
+let sureT=0;const calm=()=>{clearTimeout(sureT);$('new').lastChild.textContent='New'};
+function renew(){const G=S.G;if(G.g.w){if(!air)fresh_();return}if(!begun())return;const l=$('new').lastChild;if(l.textContent!='Sure?'){l.textContent='Sure?';clearTimeout(sureT);sureT=setTimeout(calm,2500);return}
+ calm();kit.roll();if(!duo()){S.st.lost[G.mode]++;S.streak=0}S.next[duo()?1:0]=3-S.next[duo()?1:0];fresh_()}
+$('new').onclick=renew;$('zend').onclick=e=>{if(e.target.closest('[data-new]'))renew()};
+$('zset').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||begun()||+b.dataset.m==S.mode)return;S.mode=+b.dataset.m;hap(8);const key=!e.detail;fresh_();if(key)$('zset').querySelector('.on').focus()};
+/* a clicked button must not keep the Space key */
+document.addEventListener('click',e=>{if(e.detail&&document.activeElement&&!sheetOpen())document.activeElement.blur()});
+/* ---------- touch and mouse: press, slide to another lane if you like, let go to drop ---------- */
+(()=>{const st=$('stage');let id=null;const at=e=>{const r=bd.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*COLS;return x<-.4||x>COLS+.4?-1:Math.max(0,Math.min(COLS-1,Math.floor(x)))};
+ const to=(c,k)=>{if(c!==aim||keys!==!!k){aim=c;keys=!!k;point()}};
+ st.addEventListener('contextmenu',e=>e.preventDefault());
+ st.addEventListener('pointerdown',e=>{if(id!==null||e.button)return;id=e.pointerId;to(at(e));try{st.setPointerCapture(id)}catch(_){}});
+ st.addEventListener('pointermove',e=>{if(id===null?e.pointerType=='mouse':e.pointerId===id)to(at(e))});
+ st.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;id=null;const c=at(e),r=st.getBoundingClientRect(),ok=c>=0&&e.clientY>r.top-20&&e.clientY<r.bottom+20;if(ok)drop(c);if(e.pointerType!='mouse')to(-1);else point()});
+ st.addEventListener('pointercancel',e=>{if(e.pointerId===id){id=null;to(-1)}});st.addEventListener('pointerleave',e=>{if(id===null&&!keys)to(-1)});
+ // a screen reader activates the lane itself
+ bd.addEventListener('click',e=>{const l=e.target.closest('.ln');if(l&&!e.detail)drop(+l.dataset.c)});
+ addEventListener('keydown',e=>{if(sheetOpen()||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key,btn=e.target.closest&&e.target.closest('button');
+  if(k=='ArrowLeft'||k=='ArrowRight'){e.preventDefault();if(btn)btn.blur();to(aim<0?3:Math.max(0,Math.min(COLS-1,aim+(k=='ArrowLeft'?-1:1))),1)}
+  else if(k==' '||k=='Enter'||k=='ArrowDown'){if(btn&&k!='ArrowDown')return;e.preventDefault();if(e.repeat)return;if(S.G.g.w)renew();else if(aim<0)to(3,1);else{to(aim,1);drop(aim)}}
+  else if(e.repeat)return;else if(k>='1'&&k<=String(COLS)&&k.length==1){to(k-1,1);drop(k-1)}else if(k=='n'||k=='N')renew()})})();
+window.__suspend=()=>{calm();away=true;halt(1);draw();hud()};window.__resume=()=>{away=false;readyAt=0;state();think()};
+addEventListener('pagehide',()=>halt(1));addEventListener('pageshow',e=>{if(e.persisted&&!away){draw();think()}});
+look();if(!S.G)fresh_();else{if(S.G.g.w&&!S.G.paid){settle();save()}draw();think()}
+kit.ready();
+</script>
+</body>
+</html>

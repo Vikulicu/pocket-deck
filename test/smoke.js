@@ -12,7 +12,7 @@ async function open(b, w, h, touch) {
 const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
 const LAPTOP = [1280, 620]; // short window, only the games are checked
 // Inside a running game: full width on tablet and desktop, a phone-width column otherwise; buttons and text on screen and not on top of each other; the menu opens and closes.
-const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'] };
+const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'], fourfall: ['.top', '#s1', '#s2', '#say', '#bd', '#ctl'] };
 // waits until nothing with an end is still moving (endless idle animations don't count)
 const still = f => f.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { polling: 100, timeout: 15000 });
 async function fits(p, id, w, h) {
@@ -220,6 +220,55 @@ async function sweep(b, part) {
   }
   await p.context().close();
 }
+// Fourfall in the browser: taps, the bot answers once whatever interrupts it, keys, paying once, the daily limit, two players.
+const FF = require('../src/games/fourfall.engine.js');
+async function fourfall(b, part) {
+  const p = await open(b, 412, 892, part !== 1), S = `JSON.parse(localStorage.getItem('fourfall-1'))`, G = () => p.evaluate(S + '.G'), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), moves = async () => (await G()).g.m;
+  const enter = async () => { await p.evaluate(`openGame('fourfall')`); await p.waitForFunction('loaded.fourfall && !deckBusy'); return p.frames().at(-1); }, back = async () => { await p.reload(); await p.waitForTimeout(500); return enter(); };
+  const lane = (f, c, y = .5) => f.evaluate(([c, y]) => { const r = bd.getBoundingClientRect(); return [r.left + (c + .5) * r.width / 7, r.top + y * r.height]; }, [c, y]), tap = async (f, c, y) => p.touchscreen.tap(...await lane(f, c, y));
+  const ready = f => f.waitForFunction('turn() || (S.G.g.w && !air)', null, { timeout: 15000 }), money = () => p.evaluate(`[${S}.coins, ${S}.xp]`), shown = f => f.evaluate(`[...bd.querySelectorAll('.d[data-i]')].map(e => +e.dataset.i).sort((a, b) => a - b).join() === S.G.g.b.map((v, i) => v ? i : -1).filter(i => i >= 0).join()`);
+  // continue from a list of moves
+  const set = (f, m, more = {}) => f.evaluate(([m, o]) => { halt(1); let g = FR.create(o.first || 1); for (const c of m) g = FR.drop(g, c); S.mode = o.mode || 0; S.G = { g, mode: S.mode, seed: o.seed || 5, paid: 0, xp: 0 }; save(); draw(); think(); if (o.then) (0, eval)(o.then); }, [m, more]);
+  let f = await enter(); const start = await money();
+  if (part === 0) {
+    // touch: a tap anywhere in a lane; taps while the disc falls or the bot thinks do nothing
+    await tap(f, 5, .3); await ready(f); let m = await moves(); check(m.length === 2 && m[0] === 5 && await f.evaluate('!!worker && !noWorker') && await shown(f), 'fourfall a tap drops one disc, the bot answers from the worker');
+    // leave while the disc falls
+    await f.evaluate('drop(5); drop(1); drop(2)'); check((await moves()).filter((c, i) => i !== 3).length === 3 && (await moves())[2] === 5, 'fourfall no input while a disc falls'); f = await back(); check((await moves()).length >= 3, 'fourfall a falling disc survives a reload'); await ready(f); await p.waitForTimeout(1200); m = await moves(); check(m.length === 4 && await shown(f), 'fourfall bot moves once after a reload');
+    // leave while the bot thinks: nothing happens while away, then it blocks, once
+    await set(f, [3, 0, 3, 0, 3], { mode: 2, then: 'parent.closeGame()' }); await p.waitForFunction('!active && !deckBusy'); await p.waitForTimeout(1500); check((await moves()).length === 5 && await f.evaluate('!worker'), 'fourfall bot stops while away'); await enter(); await ready(f); await p.waitForTimeout(900); m = await moves(); check(m.length === 6 && m[5] === 3 && await shown(f), 'fourfall bot moves once after coming back');
+    // an answer to a game that is gone
+    await set(f, [3, 3, 2], { mode: 2, then: 'fresh_()' }); await p.waitForTimeout(1500); check(eq(await moves(), []) && await shown(f), 'fourfall late answers are ignored');
+    await set(f, [0, 0, 0, 0, 0, 0]); await tap(f, 0); check((await moves()).length === 6 && await f.evaluate(`drop(0), $('say').textContent.includes('full')`), 'fourfall a full lane takes nothing'); await tap(f, 4); await ready(f); check((await moves()).length === 8, 'fourfall goes on after a full lane');
+    // without a worker, and with one that dies or stays silent
+    for (const [how, W] of [['is missing', 'function(){throw Error("no")}'], ['dies', 'function(){this.terminate=()=>{};this.postMessage=()=>setTimeout(()=>this.onerror({}),20)}'], ['stays silent', 'function(){this.terminate=this.postMessage=()=>{}}']]) { await f.evaluate(`noWorker=false;kill();window.Worker=${W}`); await set(f, [3, 3, 2], { mode: 2 }); await ready(f); check((await moves()).length === 4, 'fourfall plays on when the worker ' + how); }
+  } else if (part === 1) {
+    // keys only, no click first: arrows and Space, then numbers
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); const seen = await f.evaluate(`next.classList.contains('key') && !next.classList.contains('off') && aim === 2`); await p.keyboard.press('Space'); await ready(f); const m = await moves(); check(seen && m.length === 2 && m[0] === 2, 'fourfall plays with the keyboard');
+    for (let i = 0; i < 20 && !(await G()).g.w; i++) { const g = (await G()).g; await p.keyboard.press(String(FF.think(g, 2, 1, { nodes: 30000 }).c + 1)); await ready(f); }
+    if ((await G()).g.w !== 1) { await set(f, [3, 2, 3, 2, 3, 2]); await p.keyboard.press('4'); await ready(f); }
+    let g = await G(), after = await money(); check(g.g.w === 1 && g.paid === 1 && eq(after, [start[0] + 30, start[1] + 15]) && await f.evaluate(`document.querySelectorAll('.hit').length >= 4 && $('say').textContent === 'You win'`), 'fourfall pays a win and shows the four');
+    f = await back(); f = await back(); await p.waitForTimeout(300); check(eq(await money(), after) && await p.evaluate(S + '.streak') === 1, 'fourfall pays once, also after reloads');
+    await p.waitForFunction('P.games.fourfall && P.games.fourfall.best === 1'); const lb = await p.evaluate(`push().then(() => fetchLB('fourfall'))`), me = lb.rows.find(r => r.me); check(me && me.xp === 15 && await p.evaluate(r => lbSub('fourfall', r).includes('1 · 1 win'), me), 'fourfall leaderboard has streak and wins');
+    // the other one starts now; giving up pays nothing and ends the streak
+    await p.keyboard.press('Enter'); await ready(f); g = await G(); check(g.g.m.length === 1 && g.g.b.includes(2), 'fourfall takes turns at starting'); await p.keyboard.press('n'); check(eq(await G(), g), 'fourfall a game without your disc is not given up');
+    await p.keyboard.press('1'); await p.keyboard.press('n'); await p.keyboard.press('n'); g = await G(); check(g.g.m.length === 0 && g.g.t === 1 && eq(await money(), after) && await p.evaluate(`${S}.streak === 0 && ${S}.st.lost[0] === 1`), 'fourfall a dropped game pays nothing and ends the streak');
+    // a win in the last moment: paid although the page goes away while the disc falls
+    await set(f, [3, 2, 3, 2, 3, 2], { mode: 1 }); await p.keyboard.press('4'); f = await back(); check(eq(await money(), [after[0] + 120, after[1] + 60]) && await f.evaluate(`$('zend').textContent.includes('New game')`), 'fourfall a win counts when you leave at once');
+    // the limit: the rest of the day's XP, then none
+    await f.evaluate('S.day.xp = 590; save()'); await set(f, [3, 2, 3, 2, 3, 2], { mode: 2 }); await p.keyboard.press('4'); await ready(f); const full = await money(); await set(f, [3, 2, 3, 2, 3, 2], { mode: 2 }); f = await back(); await p.keyboard.press('4'); await ready(f); check(full[1] === after[1] + 70 && full[0] === after[0] + 140 && eq(await money(), full) && await f.evaluate(`$('zend').textContent.includes('Daily limit')`), 'fourfall daily limit holds after a reload and says so');
+    await p.mouse.move(...await lane(f, 1)); await set(f, []); await p.mouse.move(...await lane(f, 6)); const hov = await f.evaluate(`aim === 6 && !ghost.hidden && !next.classList.contains('off')`); await p.mouse.click(...await lane(f, 6)); check(hov && (await moves())[0] === 6, 'fourfall mouse previews and drops');
+  } else {
+    await p.touchscreen.tap(...await f.evaluate(`(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector('[data-m="3"]').getBoundingClientRect())`));
+    for (const c of [0, 1, 0, 1, 0]) { await tap(f, c); await ready(f); } let g = await G(); check(g.mode === 3 && eq(g.g.m, [0, 1, 0, 1, 0]) && await f.evaluate(`$('say').textContent`) === 'Player 2’s turn', 'fourfall two players take turns');
+    f = await back(); check(eq(await G(), g) && await shown(f), 'fourfall two players resume after a reload'); await tap(f, 5); await ready(f); await tap(f, 0); await ready(f); f = await back(); g = await G(); check(g.g.w === 1 && eq(await p.evaluate(S + '.two'), [1, 0]) && eq(await money(), start) && await p.evaluate(S + '.bw') === 0, 'fourfall two players keep a score and earn nothing');
+    await f.click('[data-new]'); g = await G(); check(g.mode === 3 && g.g.t === 2, 'fourfall player 2 starts the next one');
+    // the file on its own, opened from disk
+    const c = await b.newContext({ viewport: { width: 412, height: 892 } }), q = await c.newPage(); q.on('pageerror', e => { fail++; console.log('PAGE ERROR', e.message); }); await q.goto(require('url').pathToFileURL(path.join(root, 'parlor.html')).href); await q.waitForTimeout(500); await q.evaluate(`openGame('fourfall')`); await q.waitForFunction('loaded.fourfall && !deckBusy'); const h = q.frames().at(-1);
+    await q.keyboard.press('4'); await ready(h); check(await h.evaluate('S.G.g.m.length === 2 && !!worker && !noWorker'), 'fourfall worker runs from file://'); await c.close();
+  }
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -230,7 +279,7 @@ async function sweep(b, part) {
     // node test/smoke.js twofold: only the groups with that in their name
     const only = process.argv[2] || '', sz = (n, f, list) => list.map(s => [n + ' ' + s.join('x'), () => f(b, ...s)]), jobs = [
       ...sz('games', games, SIZES.concat([LAPTOP])), ...sz('home', home, SIZES), ['unload', () => unload(b)], ['safe-top', () => safeTop(b, 412, 892)],
-      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
+      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...[0, 1, 2].map(i => ['fourfall ' + i, () => fourfall(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
     if (!jobs.length) throw Error('no test group called ' + only);
     await Promise.all(jobs.map(([n, f]) => f().catch(e => { fail++; console.log(n + ' stopped: ' + e.message.split('\n')[0] + ' FAILED'); })));
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
