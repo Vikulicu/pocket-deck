@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glyph</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/*__KIT_CSS__*/
+:root{--accent:#d3ea6a;--hit:#d3ea6a;--near:#7565e6;--hk:#1a1d0c}
+#app{touch-action:none;--ph:206px;--ih:52px;--tl:min(17cqw,calc((100cqh - 62px - var(--ih) - var(--ph) - 18px)/6.5))}
+#info{flex:none;height:var(--ih);display:flex;align-items:center;justify-content:center;gap:12px}
+#info .seg{border-radius:18px}#info .seg button{padding:7px 14px;border-radius:15px;font-size:15px}
+#stage{flex:1;min-height:0;display:grid;place-items:center}
+#bd{display:grid;grid-template-rows:repeat(6,var(--tl));gap:calc(var(--tl)*.09);position:relative}
+.r{display:grid;grid-template-columns:repeat(5,var(--tl));gap:calc(var(--tl)*.09)}
+/* a tile: empty hollow, typed, then turned over. The shape says as much as the colour: in place = round seal, elsewhere = square with a dot, not in the word = sunk */
+.t{position:relative;perspective:500px;font-size:calc(var(--tl)*.52);line-height:1}
+.t i,.t b{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-weight:500;border-radius:calc(var(--tl)*.2);backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .5s cubic-bezier(.3,.7,.2,1);transition-delay:var(--d,0ms)}
+.t i{background:#15151a;box-shadow:inset 0 0 0 1.5px #ffffff14}.t.on i{background:#2b2b32;box-shadow:inset 0 0 0 1.5px #ffffff30}.now .t:not(.on) i{box-shadow:inset 0 0 0 1.5px #ffffff2e}
+.t b{transform:rotateX(-180deg)}.t.up i{transform:rotateX(180deg)}.t.up b{transform:none}
+.m2 b{background:var(--hit);color:var(--hk);border-radius:50%;font-weight:600;box-shadow:inset 0 0 0 calc(var(--tl)*.045) var(--hit),inset 0 0 0 calc(var(--tl)*.075) #0004}
+.m1 b{background:var(--near);color:#fff;padding-bottom:9%}.m1 b::after{content:"";position:absolute;bottom:8%;left:50%;width:11%;aspect-ratio:1;border-radius:50%;background:#fff;transform:translateX(-50%)}
+.m0 b{background:#0b0b0d;color:#77777f;transform:rotateX(-180deg) scale(.9)}.m0.up b{transform:scale(.9)}
+.t.in{animation:key .16s var(--ease)}@keyframes key{40%{transform:scale(1.09)}}
+.r.no{animation:no .3s ease-out}@keyframes no{25%{transform:translateX(-7px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+.r.win .t{animation:hop .6s var(--ease) backwards;animation-delay:calc(var(--i)*70ms)}@keyframes hop{35%{transform:translateY(-16%)}}
+#bd.still .t *{transition:none}
+#panel{height:var(--ph);display:grid;place-items:center}
+.zone{grid-area:1/1;transition:opacity .3s,transform .45s var(--ease)}.zone.off{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+#kb{width:min(100% - 14px,500px);display:grid;gap:7px;padding-top:12px;--k:50px}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1 1 0;max-width:46px;height:var(--k);border-radius:12px;background:#33333a;font-size:19px;position:relative;display:grid;place-items:center;touch-action:none;transition:background .25s,color .25s,border-radius .25s,transform .1s}
+.k:active{transform:scale(.92)}.k.w{flex:1.55 1 0;max-width:74px;font-size:15px}.k svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.k.m2{background:var(--hit);color:var(--hk);border-radius:22px;font-weight:600}.k.m1{background:var(--near)}.k.m1::after{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:#fff}.k.m0{background:#19191c;color:#7d7d86}
+.k.w.go{background:#e8e8e8;color:#111}
+#end{width:100%;display:flex;flex-direction:column;align-items:center;gap:9px;padding:10px 12px 0;text-align:center}
+#end .an{font-size:32px;font-weight:300;line-height:1.1;letter-spacing:.02em}#end .ln{color:#a9abb1;font-size:15px;display:flex;gap:14px;align-items:center;justify-content:center;min-height:22px;font-variant-numeric:tabular-nums}
+#end .ln .rew{font-size:17px;gap:14px}#end .ln:last-child{gap:7px}#end .bt{display:flex;gap:10px;margin-top:3px}#end .pill{padding:13px 24px}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sw{display:flex;gap:7px;justify-content:center}.sw u{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;text-decoration:none;font-size:17px}.sw u:first-child{border-radius:50%;font-weight:600}
+.ex{display:flex;align-items:center;gap:16px;--tl:46px}.ex+.ex{margin-top:12px}.ex .t{width:46px;height:46px;flex:none}.ex small{flex:1}
+/* short phones */
+@media (max-width:699px),(max-height:599px){@container (max-height:700px){#app>*{--ph:178px;--ih:44px;--tl:min(17cqw,calc((100cqh - 62px - 44px - 178px - 14px)/6.5))}#kb{--k:44px;gap:6px}#end{gap:6px}#end .an{font-size:28px}#end .pill{padding:11px 22px}}}
+@media (min-width:700px) and (min-height:600px){
+#app{--ph:252px;--ih:70px;--tl:min(13cqw,calc((100cqh - 72px - var(--ih) - var(--ph) - 24px)/6.5))}
+#info .seg button{padding:10px 20px;font-size:16px}#kb{width:min(100% - 40px,620px);--k:60px;gap:8px}.kr{gap:7px}.k{max-width:56px;font-size:21px}.k.w{max-width:92px}#end{gap:14px}#end .an{font-size:46px}#end .ln{font-size:17px}}
+/* landscape: board at full height, the rest beside it */
+@media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
+#app{--gp:clamp(20px,3cqw,64px);--sd:clamp(400px,36cqw,560px);--tl:min(calc((100cqh - 72px - 48px)/6.45),calc((100cqw - var(--sd) - 3*var(--gp))/5.4),112px);display:grid;grid-template:72px 1fr auto 1fr/1fr auto var(--sd) 1fr;column-gap:var(--gp)}
+.top{grid-column:1/-1}#stage{grid-area:2/2/-1/3;padding:8px 0 16px}#info{grid-area:2/3;align-self:end;margin-bottom:12px}
+#panel{grid-area:3/3;height:276px}#panel::before{inset:0;border-radius:36px}#kb{width:calc(100% - 36px);padding:0}.k{border-radius:14px}#end{padding:0 16px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <!--KIT_TOP-->
+ <div id="info"></div>
+ <div id="stage"><div id="bd" role="group" aria-label="Board"></div></div>
+ <div id="panel"><div class="zone off" id="kb"></div><div class="zone off" id="end"></div></div>
+ <div id="live" aria-live="polite"></div>
+</div>
+<div id="sheet" hidden><div class="sh" id="sh"></div></div>
+<div id="toast"></div>
+<!-- Word lists. English: ENABLE (public domain) and SCOWL, Copyright 2000-2018 by Kevin Atkinson. Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output created from the scripts, and its documentation for any purpose is hereby granted without fee, provided that the above copyright notice appears in all copies and that both that copyright notice and this permission notice appear in supporting documentation. Kevin Atkinson makes no representations about the suitability of this array for any purpose. It is provided "as is" without express or implied warranty.
+ Romanian: from the Romanian Hunspell dictionary, Copyright (C) 2005-2009 Rospell Team, under the MPL 1.1, mozilla.org/MPL/1.1 -->
+<script>
+const GAME='glyph',KEY='glyph-1';
+/*__KIT_JS__*/
+/*__ENGINE__*/
+const PACKED=/*__WORDS__*/,LISTS={},words=l=>LISTS[l]||(LISTS[l]=GL.unpack(PACKED[l]));
+/* tile sets: name, price, in place, its letter, elsewhere. The two always differ in lightness too. */
+const SETS=[['Lime',0,'#d3ea6a','#1a1d0c','#7565e6'],['Copper',1500,'#ffb27a','#2b1405','#2f7f9e'],['Frost',1500,'#e6f3ff','#142536','#4468c4'],['Reef',4000,'#7eead2','#06261f','#b0468f'],['Plum',4000,'#ffc2d8','#36101f','#7d3fa3'],['Ink',9000,'#f6f6f4','#111','#66666f']];
+/* G: the saved games, a daily (d) and a practice one (p) for each language. done: days that were paid. rec: practice words not to give again soon. */
+const DEF=()=>({lang:/^ro/i.test(navigator.language||'')?'ro':'en',mode:'d',set:0,own:[0],last:0,done:{en:[],ro:[]},rec:{en:[],ro:[]},st:{en:[0,0],ro:[0,0],pr:[0,0],dist:[0,0,0,0,0,0],bs:0},G:{en:{},ro:{}}});
+const today=()=>GL.day(Date.now()),NAME={en:'English',ro:'Romanian'},many=(n,w)=>fmt(n)+' '+w+(n==1?'':'s');
+const LBSUB=r=>PB.ic('flame',15)+' '+fmt(r.streak||0)+' · '+many(r.best||0,'daily word');
+const statRows=()=>{const s=S.st,n=s.dist.reduce((a,b)=>a+b,0),t=s.dist.reduce((a,b,i)=>a+b*(i+1),0);return[[fmt(GL.alive(S.streak,S.last,today())),'Days in a row'],[fmt(s.bs),'Most days in a row'],[s.en[0]+' of '+s.en[1],'Daily words, English'],[s.ro[0]+' of '+s.ro[1],'Daily words, Romanian'],[n?(t/n).toFixed(1):'–','Average tries'],[fmt(S.bw),'Daily words this month'],[s.pr[0]+' of '+s.pr[1],'Practice words']]};
+const swatch=p=>'<span class="sw"><u style="background:'+p[2]+';color:'+p[3]+'">G</u><u style="background:'+p[4]+'">L</u><u style="background:#0b0b0d;color:#77777f">Y</u></span>',ex=(m,c,s)=>'<div class="ex"><span class="t up m'+m+'"><b>'+c+'</b></span><small>'+s+'</small></div>';
+const MENU=[['sets','customize','Tiles',()=>SETS[S.set][0]],['how','hint','How to play']];
+const SHEETS={set:['Settings',()=>row('Haptics','',seg('hap',['Off','On']))+RESET],
+ how:['How to play',()=>'<div class="cd"><small>Find the word of five letters in six tries. Every try has to be a real word.</small></div><div class="cd">'+ex(2,'A','Round: right letter, right place.')+ex(1,'B','Square with a dot: in the word, but somewhere else.')+ex(0,'C','Sunk: not in the word, or not a second time.')+'</div><div class="cd"><small>In Romanian you can leave out the marks: s also stands for ș, a for ă and â. You see the correct spelling at the end.</small></div><div class="cd"><small>The daily word is the same for everyone and changes at midnight in Bucharest. Fewer tries pay more. Practice as often as you like, it pays a tenth.</small></div><div class="cd"><small>Word lists: ENABLE and SCOWL for English, the Rospell dictionary (MPL 1.1) for Romanian.</small></div>'],
+ sets:['Tiles',()=>'<div class="pg">'+SETS.map((p,i)=>'<button class="pk'+(S.set==i?' on':'')+'" data-act="tiles" data-i="'+i+'">'+swatch(p)+p[0]+'<small>'+(S.own.includes(i)?S.set==i?'In use':'Owned':PB.ic('coin',15)+fmt(p[1]))+'</small></button>').join('')+'</div>']};
+ACT.tiles=b=>{const i=+b.dataset.i,p=SETS[i];if(!S.own.includes(i)){if(S.coins<p[1])return toast('You need '+fmt(p[1]-S.coins)+' more coins');if(!b.dataset.s){b.dataset.s=1;b.querySelector('small').textContent='Tap again to buy';return}S.coins-=p[1];S.own.push(i);hud()}S.set=i;save();dress();go('sets')};
+const onReset=()=>{dress();show()};
+kit.load();
+/* ---------- the open game ---------- */
+const cur_=()=>S.G[S.lang][S.mode],keep=g=>{S.G[S.lang][S.mode]=g};
+/* Makes sure there is a game to show. A daily word that was started stays until it is finished, also past midnight; otherwise the word of today takes its place. */
+function ready(){let g=cur_();if(S.mode=='d'){const d=today();if(!g||g.day!==d&&(g.over||!g.g.length))g=GL.create(GL.daily(words(S.lang).answers,d),d)}
+ else if(!g){const l=words(S.lang).answers,r=S.rec[S.lang];g=GL.create(GL.pick(l,newSeed(),r.concat(GL.daily(l,today()))));S.rec[S.lang]=r.concat(g.a).slice(-GL.KEEP)}
+ if(g!==cur_()){keep(g);store()}return g}
+/* Counts and pays a finished game. "paid" is written together with the coins. */
+function settle(){const g=cur_();if(!g||!g.over||g.paid)return;kit.roll();const s=S.st,l=S.lang,won=g.over===1,free=!g.day||!S.done[l].includes(g.day),r=free?GL.reward(g):{xp:0,coins:0};
+ if(free){if(g.day){s[l][1]++;S.done[l]=S.done[l].concat(g.day).slice(-GL.KEEP);if(won){s[l][0]++;S.bw++;S.streak=GL.streak(S.streak,S.last,g.day);S.last=Math.max(S.last,g.day);S.bs=Math.max(S.bs,S.streak);s.bs=Math.max(s.bs,S.streak)}}else{s.pr[1]++;if(won)s.pr[0]++}if(won)s.dist[g.g.length-1]++}
+ keep({...g,paid:1,xp:r.xp,coins:r.coins});S.coins+=r.coins;S.xp+=r.xp;save()}
+/* ---------- drawing ---------- */
+const bd=$('bd'),kb=$('kb');let anim=0,shownLv=lv();
+for(let r=0;r<6;r++){const e=document.createElement('div');e.className='r';e.setAttribute('role','img');for(let i=0;i<5;i++)e.innerHTML+='<div class="t" style="--i:'+i+'"><i></i><b></b></div>';bd.appendChild(e)}
+const DEL='<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12.500 9.500l5 5M17.500 9.500l-5 5"/></svg>',keys={};
+kb.innerHTML=['qwertyuiop','asdfghjkl','>zxcvbnm<'].map(r=>'<div class="kr">'+[...r].map(c=>c=='>'?'<button class="k w go" data-k="Enter">Enter</button>':c=='<'?'<button class="k w" data-k="Backspace" aria-label="Delete">'+DEL+'</button>':'<button class="k" data-k="'+c+'">'+c.toUpperCase()+'</button>').join('')+'</div>').join('');
+kb.querySelectorAll('.k').forEach(b=>{keys[b.dataset.k]=b});
+function dress(){const p=SETS[S.set],s=document.documentElement.style;s.setProperty('--hit',p[2]);s.setProperty('--hk',p[3]);s.setProperty('--near',p[4])}
+const SAY=['not in the word','elsewhere','in place'],up=s=>s.toLocaleUpperCase('ro');
+/* n = tries to show turned over; a win shows the correct spelling in its own row */
+function rows(n){const g=cur_();[...bd.children].forEach((e,r)=>{const w=g.g[r],m=w&&r<n?GL.mark(w,g.a):'',t=w||(r==g.g.length&&!g.over?g.t:''),full=m=='22222'?up(g.a):up(t);e.classList.toggle('now',!g.over&&r==g.g.length);e.classList.remove('win');
+  [...e.children].forEach((x,i)=>{x.className='t'+(t[i]?' on':'')+(m?' up m'+m[i]:'');x.children[0].textContent=up(t[i]||'');x.children[1].textContent=m?full[i]:''});
+  e.setAttribute('aria-label','Try '+(r+1)+': '+(m?[...full].map((c,i)=>c+' '+SAY[m[i]]).join(', '):t?[...up(t)].join(' '):'empty'))})}
+function tint(n){const g=cur_(),k=GL.letters(g.g.slice(0,n),g.a);for(const c in keys)if(c.length==1){keys[c].className='k'+(c in k?' m'+k[c]:'');keys[c].setAttribute('aria-label',c.toUpperCase()+(c in k?', '+SAY[k[c]]:''))}}
+function info(){const two=(k,a,l)=>'<div class="seg" role="group" aria-label="'+l+'">'+a.map(x=>'<button data-'+k+'="'+x[0]+'" class="'+(S[k]==x[0]?'on':'')+'" aria-pressed="'+(S[k]==x[0])+'"'+(x[2]?' aria-label="'+x[2]+'"':'')+'>'+x[1]+'</button>').join('')+'</div>';$('info').innerHTML=two('mode',[['d','Daily'],['p','Practice']],'Game')+two('lang',[['en','EN','English'],['ro','RO','Romanian']],'Language')}
+const left=()=>{const s=Math.ceil(GL.untilNext(Date.now())/1000),z=n=>String(n).padStart(2,'0');return Math.floor(s/3600)+':'+z(Math.floor(s/60)%60)+':'+z(s%60)};
+function panel(){const g=cur_(),o=!!g.over;kb.classList.toggle('off',o);$('end').classList.toggle('off',!o);if(!o){$('end').innerHTML='';return}
+ $('end').innerHTML='<div class="an" lang="'+S.lang+'">'+esc(g.a[0].toLocaleUpperCase('ro')+g.a.slice(1))+'</div><div class="ln"><span>'+(g.over==1?['First try!','Two tries','Three tries','Four tries','Five tries','Just in time'][g.g.length-1]:'Not found this time')+'</span>'+(g.xp?'<span class="rew"><span>'+PB.ic('coin',19)+fmt(g.coins)+'</span><span class="xp">'+PB.ic('xp',19)+fmt(g.xp)+'</span></span>':'')+'</div>'
+  +'<div class="bt"><button class="pill s" data-z="share">Copy result</button><button class="pill" data-z="next">'+(!g.day?'Next word':g.day<today()?'Today’s word':'Practice')+'</button></div>'+(g.day&&g.day>=today()?'<div class="ln">Next daily word in <span id="cd">'+left()+'</span></div>':'')}
+/* everything on screen as the save has it, without moving anything */
+function show(){anim++;ready();settle();const g=cur_();bd.classList.add('still');info();rows(6);tint(6);panel();hud();void bd.offsetHeight;bd.classList.remove('still')}
+const type_=()=>{const g=cur_(),e=bd.children[g.g.length];rows(anim_n<0?6:anim_n);return e};let anim_n=-1;
+/* ---------- playing ---------- */
+const shake=()=>{const e=bd.children[cur_().g.length];e.classList.remove('no');void e.offsetWidth;e.classList.add('no');hap(25)};
+function press(k){if(sheetOpen())return;const g=cur_();if(g.over)return;
+ if(k=='Backspace'){const n=GL.erase(g);if(n){keep(n);store();type_()}return}
+ if(k!='Enter'){const n=GL.type(g,k);if(!n)return;keep(n);store();const t=type_().children[n.t.length-1];t.classList.add('in');hap(5);return}
+ const r=GL.enter(g,w=>words(S.lang).guesses.has(w));if(r.err){shake();return toast({short:'Five letters, please',unknown:'Not in the word list',again:'You tried that one already'}[r.err])}
+ keep(r.g);if(r.g.over)settle();else save();turn(r.g)}
+/* turns the newest row over; the save is already written, so leaving in the middle loses nothing */
+async function turn(g){const id=++anim,n=g.g.length,e=bd.children[n-1];anim_n=n-1;rows(n-1);void e.offsetWidth;const m=GL.mark(g.g[n-1],g.a);[...e.children].forEach((x,i)=>x.style.setProperty('--d',i*130+'ms'));anim_n=n;rows(n);hap(12);
+ $('live').textContent=e.getAttribute('aria-label');await wait(4*130+420);if(id!==anim)return;[...e.children].forEach(x=>x.style.removeProperty('--d'));anim_n=-1;tint(n);if(!g.over)return;
+ if(g.over==1){e.classList.add('win');hap([20,40,20]);confetti(bd,[SETS[S.set][2],SETS[S.set][4],'#f6c86a','#fff'])}await wait(g.over==1?750:350);if(id!==anim)return;
+ $('live').textContent=(g.over==1?'Solved. ':'Not found. ')+'The word is '+g.a;panel();hud();if(lv()>shownLv)toast('Level '+lv());shownLv=lv()}
+function turnTo(o){const s=Object.keys(o)[0];if(S[s]===o[s])return;S[s]=o[s];anim_n=-1;save();show()}
+$('info').addEventListener('click',e=>{const b=e.target.closest('button');if(b){turnTo(b.dataset.mode?{mode:b.dataset.mode}:{lang:b.dataset.lang});calm()}});
+const calm=()=>{if(document.activeElement&&!sheetOpen())document.activeElement.blur()};
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
+ const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;user-select:text;-webkit-user-select:text';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
+const link=()=>{try{const o=parent.location;return/^https?:$/.test(o.protocol)?o.origin:''}catch(e){return''}};
+function next(){const g=cur_();if(!g.over)return;if(!g.day){keep(null);save();return show()}if(g.day<today())return show();turnTo({mode:'p'})}
+$('end').addEventListener('click',async e=>{const b=e.target.closest('[data-z]');if(!b)return;if(b.dataset.z=='share'){const ok=await copy(GL.share(cur_(),S.lang,link()));toast(ok?'Copied, without spoilers':'Could not copy here')}else next();calm()});
+/* keys on screen react on touch, so two thumbs can overlap; a click without a touch comes from a screen reader or the Tab key */
+let touched=0;kb.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(!b||e.button)return;touched=performance.now();press(b.dataset.k)});
+kb.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&performance.now()-touched>700)press(b.dataset.k);if(e.detail)calm()});
+addEventListener('keydown',e=>{if(sheetOpen()||e.ctrlKey||e.metaKey||e.altKey)return;const on=e.target.closest&&e.target.closest('button');if(e.key=='Enter'){if(on||e.repeat)return;e.preventDefault();return cur_().over?anim_n<0&&next():press('Enter')}
+ if(e.key=='Backspace'){e.preventDefault();press('Backspace')}else if(e.key.length==1&&!(on&&e.key==' '))press(e.key)});
+/* ---------- the clock: counts down, and brings the new word at midnight ---------- */
+let away=false;function tick(){if(away||document.hidden||anim_n>=0)return;const g=cur_(),c=$('cd');if(S.mode=='d'&&g.day<today()&&(c||!g.over&&!g.g.length)){show();if(c)toast('A new daily word is here')}else if(c)c.textContent=left()}
+setInterval(tick,1000);document.addEventListener('visibilitychange',tick);
+window.__suspend=()=>{away=true;anim_n=-1;show()};window.__resume=()=>{away=false;show()};
+dress();show();kit.ready();
+</script>
+</body>
+</html>

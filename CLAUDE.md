@@ -2,7 +2,7 @@
 
 (Called Parlor before. `parlor.html`, the `parlor-v1` key and the bridge message tag `p:'parlor'` keep the old name so saves and deploys don't break.)
 
-One mobile-first web app holding several games (Nona = sudoku, Radix = mental math, Twofold = 2048-style merging, Sweep = minesweeper, Tessel = block puzzle, Fourfall = four in a row, Patience = Klondike, Riffle = blackjack, Kicker = poker) behind a card-deck home screen. Live at https://riffle.voicu.fun.
+One mobile-first web app holding several games (Nona = sudoku, Radix = mental math, Twofold = 2048-style merging, Sweep = minesweeper, Tessel = block puzzle, Glyph = word guess, Fourfall = four in a row, Patience = Klondike, Riffle = blackjack, Kicker = poker) behind a card-deck home screen. Live at https://riffle.voicu.fun.
 
 ## Layout
 - `src/shell.html`: home deck, shared profile, avatars picker, leaderboards, account, sync, game host.
@@ -10,6 +10,7 @@ One mobile-first web app holding several games (Nona = sudoku, Radix = mental ma
 - `src/games/<id>.html`: each game is a complete page, run in its own iframe (`srcdoc`).
 - `src/kit/`: what the newer games share (bridge, save, coins and XP, sheets, stats, leaderboard, toast, wide layout). `build.js` puts it in at `/*__KIT_CSS__*/`, `/*__KIT_JS__*/` and `<!--KIT_TOP-->`. Twofold and every later game use it, Riffle, Kicker, Nona and Radix have their own older copies.
 - `src/kit/cards.js`, `src/kit/cards.css`: Riffle's card faces and backs, built into Riffle and Patience at `/*__CARDS_JS__*/` and `/*__CARDS_CSS__*/`. Saves hold positions in these lists: only add at the end. What a player owns stays in Riffle's save; other games read it with `parent.riffleCards()` (`{fc:{on,own},bk:{on,own}}`) and never write it.
+- `src/words/`: Glyph's word lists, one word per line, with sources and licences in its README. Answers are picked by hand, guesses are made by `tools/make-words.js`. `build.js` packs them in at `/*__WORDS__*/`. The daily word follows from the answer list: changing it changes the coming days.
 - `src/games/kicker.engine.js`: Kicker rules, pots and bots as pure functions. `build.js` puts it into `kicker.html`, `test/poker.js` tests it. Any `<id>.engine.js` works the same way through `/*__ENGINE__*/`. Fourfall's bot and Patience's solver run in a worker made from that same source, which also works offline and from `file://`.
 - `build.js`: bundles all of it into `parlor.html`. **Never edit `parlor.html` by hand.**
 - `tools/render-icons.js` + `tools/icon-models.js`: Three.js models rendered to `src/icons/*.webp`, embedded by `build.js` (under 700 KB in total). Use `ic(name,size)` in the shell and `PB.ic(name,size)` in games.
@@ -34,7 +35,7 @@ The shell gives the open game the keyboard. It also handles Escape: it closes th
 4. In `test/smoke.js` add its main parts to `PARTS` and a group that plays, reloads and checks it pays once.
 
 ## Rules
-- Real players have saves. Never rename the localStorage keys `parlor-v1`, `riffle-1`, `kicker-1`, `nona_v2`, `radix_quiet_dark_v1`, `twofold-1`, `sweep-1`, `tessel-1`, `fourfall-1`, `patience-1`, or change saved shapes without a migration.
+- Real players have saves. Never rename the localStorage keys `parlor-v1`, `riffle-1`, `kicker-1`, `nona_v2`, `radix_quiet_dark_v1`, `twofold-1`, `sweep-1`, `tessel-1`, `glyph-1`, `fourfall-1`, `patience-1`, or change saved shapes without a migration.
 - Coins, XP, points and leaderboards are per game and never mix. Only the profile is shared.
 - Leaving a game must keep its state exactly; nothing may pay out twice after a reload.
 - Offline first: no CDN, web fonts or network requests at runtime other than `/api`.

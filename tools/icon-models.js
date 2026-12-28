@@ -213,6 +213,12 @@ export const ICONS = {
       g.add(at(puff(rounded([[h - f, h], [h, h - f], [h - f, h - f]], .1), .2, .07, plastic(flap)), 0, 0, d / 2 + .02), at(text(t, s * .44, 0, plastic('#fff')), -s * .04, -s * .06, d / 2)); return g; };
     return group(at(sheet(2.1, '#5b6cff', '#c3ccff', '2'), -.95, .85, -.35, .1), at(sheet(2.3, C.coral, '#ffd0d6', '4'), .6, -.68, .35, -.07));
   },
+  // three letters from the game: a round seal, a square with its dot and a pale one still to be turned
+  glyph() {
+    const seal = lathe([[0, -.3], [1.06, -.3, .16], [1.06, .3, .16], [.84, .3, .04], [.8, .24, .03], [0, .24]], plastic('#cfe85a'), 96); seal.rotation.x = PI / 2;
+    const sq = (c, t, tc, dot) => { const g = group(box(1.86, 1.86, .6, .3, plastic(c)), at(text(t, .98, 0, plastic(tc)), 0, dot ? .12 : 0, .31)); if (dot) g.add(at(ball(.11, plastic('#fff')), 0, -.68, .28)); return g; };
+    return group(at(sq('#7a66ff', 'B', '#fff', 1), -.98, -.72, .1, .12), at(sq(C.cream, 'C', C.ink), 1.02, -.86, -.35, -.14), at(group(seal, at(text('A', 1.06, 0, plastic('#2a3208')), 0, 0, .25)), .1, 1.0, .4, -.06));
+  },
   // four open lanes: rings and full discs, a slanted four of rings, the last one still falling in
   fourfall() {
     const g = group(box(3.7, .42, 1.1, .2, plastic('#4b1f5c'), 0, -1.72, 0)), ring = '#f07fdd', full = '#ffeccb';

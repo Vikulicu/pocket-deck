@@ -8,6 +8,9 @@ for (const f of fs.readdirSync(at('src/games')).sort()) if (f.endsWith('.html'))
     .replace('/*__CARDS_CSS__*/', () => read('src/kit/cards.css')).replace('/*__CARDS_JS__*/', () => read('src/kit/cards.js'));
   if (fs.existsSync(at(eng))) games[id] = games[id].replace('/*__ENGINE__*/', () => read(eng));
 }
+// Glyph's word lists, packed by its own engine
+const { pack } = require('./src/games/glyph.engine.js'), list = f => read('src/words/' + f + '.txt').trim().split('\n');
+games.glyph = games.glyph.replace('/*__WORDS__*/', () => JSON.stringify(Object.fromEntries(['en', 'ro'].map(l => [l, pack(list(l + '.answers'), list(l + '.guesses'))]))));
 const icons = {}; let kb = 0;
 for (const f of fs.readdirSync(at('src/icons')).sort()) if (f.endsWith('.webp')) { icons[f.slice(0, -5)] = 'data:image/webp;base64,' + fs.readFileSync(at('src/icons/' + f)).toString('base64'); kb += icons[f.slice(0, -5)].length / 1024; }
 if (kb > 700) throw Error('icons are ' + Math.round(kb) + ' KB, keep them under 700');
