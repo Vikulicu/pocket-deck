@@ -18,14 +18,14 @@ One mobile-first web app holding several games (Nona = sudoku, Radix = mental ma
 - `server.js`: no dependencies. Serves `parlor.html`, stores one JSON per profile in `data/`, accounts, per-game leaderboards, month-end prizes. Port 3301. Loads `online.js` if it is there; without it only online play is off.
 
 ## Commands
-- `npm install && npx playwright install chromium` once, then `npm test` (build, then `test/all.js` runs every file in `test/` in parallel: poker rules and 10,000 simulated hands; every game and the home screen with ten games at 360x640, 412x892, 768x1024, 1024x768 and 1440x810; camera inset; unloading; Kicker, Riffle and every newer game with reloads). `node test/smoke.js <name>` runs only the browser groups with that in their name, e.g. `twofold`; run `node build.js` first. `SMOKE_PORT` sets another port, so two worktrees can test at the same time.
+- `npm install && npx playwright install chromium` once, then `npm test` (build, then `test/all.js` runs every file in `test/` in parallel: poker rules and 10,000 simulated hands; every game and the home screen with ten games at 360x640, 412x892, 768x1024, 1024x768 and 1440x810; camera inset; unloading; Kicker, Riffle and every newer game with reloads; after those the `online` groups, two and four browsers playing Fourfall and poker together; about two and a half minutes). `node test/smoke.js <name>` runs only the browser groups with that in their name, e.g. `twofold`; run `node build.js` first. `SMOKE_PORT` sets another port, so two worktrees can test at the same time.
 - `node tools/render-icons.js [name ...] [--sheet file.png]` after changing a model.
 - `node build.js` after any change in `src/`.
 
 ## Game <-> shell bridge (`window.PB`, top of every game file)
 Game to shell: `PB.hello()` (once ready), `PB.stats({xp,streak,best,season,level,coins})` (optional: `top`, Twofold's highest tile and Tessel's longest combo; `times`, best times in ms this month, up to three: Sweep per level, Patience for draw 1 and draw 3; the server passes both to the leaderboard), `PB.unlock(id)`, `PB.equip(id)`, `PB.openProfile()`, `PB.home()`, `PB.fullscreen()`, `PB.lb(cb)`, `PB.prizeDone(d)`.
 The shell also sends `{t:'safe',top,full}`: it measures the camera inset (env() is 0 inside iframes) and the bridge sets `--safe-top` on the game. Use `var(--safe-top,env(safe-area-inset-top,0px))` for anything near the top edge.
-Online: `PB.friends()` opens the lobby, `PB.net(cmd,o)` sends `act`, `claim`, `react`, `ready`, `leave` or `back`; the shell answers with `window.__net({room,up,react,no})` (`room` null = left, `up` = connected, `no` = the last wish was refused).
+Online: `PB.friends()` opens the lobby, `PB.net(cmd,o)` sends `act`, `claim`, `react`, `ready`, `leave` or `back`; the shell answers with `window.__net({room,up,react,no,quit})` (`room` null = left, `up` = connected, `no` = the last wish was refused, `quit` = the room of a running game that was given up).
 Shell to game: `window.__suspend()`, `window.__resume()`, `window.__prize({month,place,coins})`, `PB.on(profile => ...)`, `window.__save()`.
 Only three games stay loaded. Before the shell unloads the least recently used one it sends `save`; `window.__save()` must write the exact state (a hand or paused run included) and return false if it could not, which keeps the game loaded.
 The shell gives the open game the keyboard. It also handles Escape: it closes the game's sheet through its `.xb` button, or the game.
@@ -36,7 +36,9 @@ The shell gives the open game the keyboard. It also handles Escape: it closes th
 - Only accounts can play. Rooms and public ids are in `data/_online.json` and survive a restart.
 - Online results have their own count in the game's save (`on`), a small XP reward with a daily cap, no coins, and leave the streak alone. Bots in a room pay nothing and are always marked as bots.
 - The game against bots stays untouched in the save while a room is open.
-- Times can be shortened for tests with `ONLINE_AWAY`, `ONLINE_TURN`, `ONLINE_IDLE`, `ONLINE_BEAT` and so on, in ms.
+- Poker: `KE.seen(t, seat)` is the only way a table leaves the server. It lists what is public; hidden cards and the deck never go out before a showdown. Shuffling uses `crypto.randomInt`. Everybody starts with 2,000 table chips that never become coins. A turn has 40 seconds, then it checks or folds; after 60 seconds away, or after leaving, a bot plays the seat (`subs`).
+- A new online game: an entry in `TABLES` (`src/online.js`), one in `ONLINE` (shell), `window.__net` in the game. States are replaced, never changed in place: timers compare them.
+- Times can be shortened for tests with `ONLINE_AWAY`, `ONLINE_TURN`, `ONLINE_IDLE`, `ONLINE_BEAT`, `ONLINE_CLOCK` and so on, in ms; `ONLINE_PACE` is a percentage for dealing and pauses.
 
 ## Adding a game
 1. `src/games/<id>.html`, built on the kit: copy the frame of `twofold.html` and set `GAME` and `KEY`. Rules go into `<id>.engine.js`, their tests into `test/<id>.js`.

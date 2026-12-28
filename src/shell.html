@@ -289,7 +289,7 @@ async function openLB(){curSheet='lb';const g=lbGame;
  const d=await fetchLB(g);if(curSheet=='lb'&&lbGame==g&&$('lbb'))$('lbb').innerHTML=lbRows(d,g)}
 /* ---------- playing with friends: the shell holds the connection and the lobby, the game gets the room through the bridge ----------
    Events come in over one long connection, wishes go out as single requests. Both bring the whole room, n says which one is newer. */
-const ONLINE={fourfall:{bots:['Easy','Medium','Hard']}},RK='pocket-deck-room'; /* RK: this device was in a room, so look for it after a reload */
+const ONLINE={fourfall:{bots:['Easy','Medium','Hard'],give:'Your friend wins then.'},kicker:{bots:['Otto','Pip','Vix'],uniq:1,give:'A bot plays your chips then.',note:'Two to four players. Everybody starts with 2,000 table chips, which stay at the table. The last one with chips wins.'}},RK='pocket-deck-room'; /* RK: this device was in a room, so look for it after a reload */
 const NETERR={busy:'Finish or leave your other game first',nocode:'No room with that code',full:'That room is full',started:'They are in the middle of a game. Try again in a bit.',slow:'Too many tries, wait a minute',crowded:'The server is busy, try again later',account:'You need an account to play online',net:'No connection'};
 let netKey='',netES=null,netUp=false,netSeen=0,netTry=0,netT=0,netGoing=null,room=null,netGame='',netCode='',netMsg='',netWas=0;
 const netWant=()=>!!room||!!netWas||(curSheet=='net'&&!$('sheet').hidden);
@@ -305,7 +305,7 @@ function netLost(){netES&&netES.close();netES=null;netUp=false;paintNet();toRoom
 /* a phone that slept: the connection may look open and be dead */
 const netWake=()=>{if(document.hidden||!netWant())return;if(!netUp||Date.now()-netSeen>50000){netTry=0;netLost()}else if(room)netAsk('ping')};
 document.addEventListener('visibilitychange',netWake);addEventListener('online',netWake);setInterval(()=>{if(netUp&&Date.now()-netSeen>50000)netLost();if(netUp&&!netWant())netOff()},10000);
-async function netAsk(cmd,o){try{const r=await fetch(base()+'/api/online/'+cmd+'?s='+netKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o||{})});if(r.status==403){netLost();return{err:'net'}}const j=await r.json();if('room'in j)setRoom(j.room,!!j.err);return j}catch(e){return{err:'net'}}}
+async function netAsk(cmd,o){const was=room;try{const r=await fetch(base()+'/api/online/'+cmd+'?s='+netKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o||{})});if(r.status==403){netLost();return{err:'net'}}const j=await r.json();if('room'in j)setRoom(j.room,!!j.err);if(cmd=='leave'&&!j.err&&was&&was.phase=='play')post(was.game,{t:'net',quit:was});return j}catch(e){return{err:'net'}}}
 function netGot(d){if(d.t=='room')setRoom(d.room);else if(d.t=='react')room&&post(room.game,{t:'net',room,react:{seat:d.seat,e:d.e},up:netUp});else if(d.t=='closed'){setRoom(null,true);toast(d.why=='idle'?'The room closed, nobody played for a while':'The room is closed')}}
 function setRoom(r,any){const old=room;if(r&&old&&r.code==old.code&&(r.n<old.n||(r.n==old.n&&!any)))return;room=r||null;netWas=room?1:0;try{room?localStorage.setItem(RK,room.code):localStorage.removeItem(RK)}catch(e){}
  if(old&&(!room||room.game!=old.game))post(old.game,{t:'net',room:null});toRoom();paintDeck();
@@ -325,18 +325,19 @@ function netHtml(){const msg=netMsg?'<div class="msg" style="text-align:center">
  if(!P.acct)return'<div class="card"><div class="cnt" style="font-size:16px">Friends see your name and avatar, so you need an account first. It takes a password and nothing else.</div><button class="pill wd" data-net="account">Create an account</button></div>'+msg;
  if(!netUp)return'<div class="cnt" style="padding:30px 0">'+(netTry>1?'No connection. Trying again…':'Connecting…')+'</div>'+msg;
  if(!room)return'<div class="card"><button class="pill wd" style="margin-top:0" data-net="create">Create a '+GN[netGame]+' room</button><div class="cnt" style="margin-top:12px">You get a code and a link for your friend</div></div><h3>Have a code?</h3><div class="jn"><input class="inp" id="rjoin" maxlength="7" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button class="sbt p" data-net="join">Join</button></div>'+msg;
- const r=room,me=r.seats[r.me]||{},host=r.host==r.me,bots=ONLINE[r.game].bots;
+ const r=room,me=r.seats[r.me]||{},host=r.host==r.me,{bots,uniq,note}=ONLINE[r.game],free=r.seats.map((s,i)=>!s||s.gone?i:-1).filter(i=>i>=0),left=bots.map((n,k)=>[n,k]).filter(x=>!uniq||!r.seats.some(s=>s&&s.bot==x[1]+1));
  return'<div class="card"><div class="cnt">'+GN[r.game]+' room</div><div class="rcode" aria-label="Code '+[...r.code].join(' ')+'">'+r.code+'</div><div class="two">'+(navigator.share?'<button class="sbt p" data-net="share">Share link</button>':'')+'<button class="sbt'+(navigator.share?'':' p')+'" data-net="copy">Copy link</button></div></div>'
- +r.seats.map((s,i)=>!s||s.gone?'<div class="lbr st2"><span class="av0"></span><div class="lnm"><b>Free seat</b><small>'+(host?'Wait for a friend, or add a bot':'Waiting for a friend')+'</small></div></div>'+(host&&r.phase!='play'?'<div class="rw"><span>Add a bot</span><div class="seg">'+bots.map((n,k)=>'<button data-net="bot" data-seat="'+i+'" data-lv="'+k+'">'+n+'</button>').join('')+'</div></div>':'')
+ +r.seats.map((s,i)=>!s||s.gone?''
   :s.bot?'<div class="lbr st2">'+ic('bot',46)+'<div class="lnm"><b>'+bots[s.bot-1]+'<span class="tag">BOT</span></b><small>Not a person</small></div>'+(host&&r.phase!='play'?'<button class="sbt" style="margin:0" data-net="nobot" data-seat="'+i+'">Remove</button>':'')+'</div>'
-  :'<div class="lbr st2'+(i==r.me?' me':'')+(s.away?' off':'')+'">'+avHtml(s.av,46)+'<div class="lnm"><b>'+esc(s.name)+'</b><small>'+[i==r.me?'You':'',i==r.host?'Host':'',s.away?'Away':''].filter(Boolean).join(' · ')+'</small></div><span class="rdy'+(s.ready?'':' no')+'">'+(r.phase=='play'?'Playing':s.ready?'Ready ✓':'Not ready')+'</span></div>').join('')
- +(r.phase=='play'?'<button class="pill wd" data-net="game">Back to the game</button>':r.seats.every(s=>s&&!s.gone)?'<button class="pill wd" data-net="ready">'+(me.ready?'Not ready after all':'I’m ready')+'</button>':'')+msg+'<button class="sbt" style="display:block;margin:16px auto 0;background:none;color:#9a9ca1" data-net="leave">Leave room</button>'}
+  :'<div class="lbr st2'+(i==r.me?' me':'')+(s.away?' off':'')+'">'+avHtml(s.av,46)+'<div class="lnm"><b>'+esc(s.name)+'</b><small>'+[i==r.me?'You':'',i==r.host?'Host':'',s.away?'Away':''].filter(Boolean).join(' · ')+'</small></div><span class="rdy'+(s.ready?'':' no')+'">'+(r.phase=='play'?s.sub?'A bot plays':'Playing':s.ready?'Ready ✓':'Not ready')+'</span></div>').join('')
+ +(free.length&&r.phase!='play'?'<div class="lbr st2"><span class="av0"></span><div class="lnm"><b>'+(free.length>1?free.length+' free seats':'Free seat')+'</b><small>'+(host?'Wait for a friend, or add a bot':'Waiting for a friend')+'</small></div></div>'+(host&&left.length?'<div class="rw"><span>Add a bot</span><div class="seg">'+left.map(x=>'<button data-net="bot" data-seat="'+free[0]+'" data-lv="'+x[1]+'">'+x[0]+'</button>').join('')+'</div></div>':''):'')
+ +(r.phase=='play'?'<button class="pill wd" data-net="game">Back to the game</button>':r.seats.length-free.length>=r.min?'<button class="pill wd" data-net="ready">'+(me.ready?'Not ready after all':'I’m ready')+'</button>':'')+msg+(note&&r.phase!='play'?'<div class="cnt" style="margin-top:14px">'+note+'</div>':'')+'<button class="sbt" style="display:block;margin:16px auto 0;background:none;color:#9a9ca1" data-net="leave">Leave room</button>'}
 const netDo=async(cmd,o)=>{const j=await netAsk(cmd,o);netMsg=j.err?NETERR[j.err]||'That did not work':'';paintNet()};
 const NETB={account(){acMsg='';openProfile();netAcc=true;setTimeout(()=>{const i=$('lg-p');i&&i.scrollIntoView({block:'center'})},60)},create(){netDo('create',{game:netGame})},join(){const v=$('rjoin').value.trim();if(!v)return $('rjoin').focus();netCode=v;joinCode()},
  async share(){try{await navigator.share({title:'Pocket Deck',text:'Play '+GN[room.game]+' with me',url:shareLink()})}catch(e){}},
  async copy(){let ok=false;try{await navigator.clipboard.writeText(shareLink());ok=true}catch(e){const a=document.createElement('textarea');a.value=shareLink();a.style.cssText='position:fixed;opacity:0;user-select:text;-webkit-user-select:text';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch(x){}a.remove()}toast(ok?'Link copied':'Could not copy, use the code '+room.code)},
  bot(b){netDo('bot',{seat:+b.dataset.seat,lv:+b.dataset.lv})},nobot(b){netDo('bot',{seat:+b.dataset.seat,lv:null})},ready(){netDo('ready',{on:room.seats[room.me].ready?0:1})},
- leave(b){if(room.phase=='play'&&!b.dataset.s){b.dataset.s=1;b.textContent='Your friend wins then. Tap again to leave';return}netDo('leave')},game(){const g=room.game;closeSheet();showGame(g)}};
+ leave(b){if(room.phase=='play'&&!b.dataset.s){b.dataset.s=1;b.textContent=ONLINE[room.game].give+' Tap again to leave';return}netDo('leave')},game(){const g=room.game;closeSheet();showGame(g)}};
 /* what a game may ask for */
 async function netFrom(id,d){if(!room||room.game!=id||!['act','claim','react','ready','leave','back'].includes(d.cmd))return;const j=await netAsk(d.cmd,d.o);if(j.err&&j.err!='slow'){toRoom(1);if(j.err=='net')toast(NETERR.net)}else if(d.cmd=='back'&&room)openFriends(id)}
 function netBoot(){let c='';try{c=new URLSearchParams(location.search).get('join')||'';if(c)history.replaceState(history.state,'',location.pathname)}catch(e){}
@@ -397,7 +398,8 @@ async function openGame(id){if(active||deckBusy)return;deckBusy=true;const r=car
  gv.style.transition='clip-path .55s cubic-bezier(.2,1,.3,1)';gv.style.clipPath='inset(0px 0px 0px 0px round 0px)';
  $('home').classList.add('away');active=id;history.pushState({g:id},'');
  if(loaded[id]){post(id,{t:'resume'});focusGame(id)}
- await glide(560);$('hb').hidden=false;deckBusy=false;trim()}
+ await glide(560);gv.style.transition='none'; /* a slow device may still be opening: from here on the game covers everything */
+ $('hb').hidden=false;deckBusy=false;trim()}
 async function closeGame(fromPop){if(!active||deckBusy)return;deckBusy=true;const id=active;post(id,{t:'suspend'});$('hb').hidden=true;
  if(!fromPop&&history.state&&history.state.g)history.back();
  const gv=$('gv'),W=innerWidth,H=innerHeight;$('home').classList.remove('away');paintDeck();

@@ -151,13 +151,275 @@ const FR = FourfallRules(), FB = FourfallBot(FR);
 if (typeof module !== 'undefined') module.exports = { ...FR, ...FB, ...FourfallPay };
 
 return module.exports; })();
+const KE = (() => { const module = { exports: {} };
+// Kicker rules: hand evaluator, betting, pots and bots. Pure functions over a plain JSON state, no DOM.
+// build.js drops this file into kicker.html, test/poker.js loads it with require().
+const KE = (() => {
+  /* ---------- cards: 0..51, rank = c >> 2 (0 = two, 12 = ace), suit = c & 3 ---------- */
+  const R = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], U = ['♠', '♥', '♦', '♣'];
+  const ONE = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'jack', 'queen', 'king', 'ace'];
+  const many = r => ONE[r] + (r === 4 ? 'es' : 's'), Cap = s => s[0].toUpperCase() + s.slice(1);
+  const straightTop = m => { for (let h = 12; h >= 4; h--) if (((m >> (h - 4)) & 31) === 31) return h; return (m & 0x100f) === 0x100f ? 3 : -1; };
+  // Higher is better. Works for any 1 to 7 cards and always uses the best five.
+  function score(cs) {
+    const cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sm = [0, 0, 0, 0], sn = [0, 0, 0, 0]; let mask = 0;
+    for (const c of cs) { const r = c >> 2, s = c & 3; cnt[r]++; sm[s] |= 1 << r; sn[s]++; mask |= 1 << r; }
+    const pack = (cat, a) => { let v = cat; for (let i = 0; i < 5; i++) v = v * 16 + (a[i] === undefined ? 0 : a[i] + 1); return v; };
+    const tops = (m, n, skip = 0) => { const o = []; for (let r = 12; r >= 0 && o.length < n; r--) if ((m >> r & 1) && !(skip >> r & 1)) o.push(r); return o; };
+    let f = -1; for (let s = 0; s < 4; s++) if (sn[s] >= 5) f = s;
+    if (f >= 0) { const h = straightTop(sm[f]); if (h >= 0) return pack(8, [h]); }
+    let q = -1, t = -1, p1 = -1, p2 = -1;
+    for (let r = 12; r >= 0; r--) { if (cnt[r] === 4 && q < 0) q = r; else if (cnt[r] === 3 && t < 0) t = r; else if (cnt[r] >= 2) { if (p1 < 0) p1 = r; else if (p2 < 0) p2 = r; } }
+    if (q >= 0) return pack(7, [q, ...tops(mask, 1, 1 << q)]);
+    if (t >= 0 && p1 >= 0) return pack(6, [t, p1]);
+    if (f >= 0) return pack(5, tops(sm[f], 5));
+    const st = straightTop(mask); if (st >= 0) return pack(4, [st]);
+    if (t >= 0) return pack(3, [t, ...tops(mask, 2, 1 << t)]);
+    if (p2 >= 0) return pack(2, [p1, p2, ...tops(mask, 1, 1 << p1 | 1 << p2)]);
+    if (p1 >= 0) return pack(1, [p1, ...tops(mask, 3, 1 << p1)]);
+    return pack(0, tops(mask, 5));
+  }
+  const cat = v => Math.floor(v / 1048576), digit = (v, i) => (Math.floor(v / 16 ** (4 - i)) % 16) - 1;
+  function name(v) {
+    const a = digit(v, 0), b = digit(v, 1);
+    switch (cat(v)) {
+      case 8: return a === 12 ? 'Royal flush' : Cap(ONE[a]) + '-high straight flush';
+      case 7: return 'Four ' + many(a);
+      case 6: return 'Full house, ' + many(a) + ' over ' + many(b);
+      case 5: return Cap(ONE[a]) + '-high flush';
+      case 4: return Cap(ONE[a]) + '-high straight';
+      case 3: return 'Three ' + many(a);
+      case 2: return 'Two pair, ' + many(a) + ' and ' + many(b);
+      case 1: return 'Pair of ' + many(a);
+      default: return Cap(ONE[a]) + ' high';
+    }
+  }
+  // The five cards that make the hand (fewer when fewer are dealt)
+  function best(cs) {
+    if (cs.length <= 5) return cs.slice();
+    let top = -1, out = null;
+    const go = (from, pick) => { if (pick.length === 5) { const v = score(pick); if (v > top) { top = v; out = pick.slice(); } return; } for (let i = from; i <= cs.length - (5 - pick.length); i++) { pick.push(cs[i]); go(i + 1, pick); pick.pop(); } };
+    go(0, []); return out;
+  }
+  function shuffled(rnd = Math.random) { const d = Array.from({ length: 52 }, (_, i) => i); for (let i = 51; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; }
+
+  /* ---------- pots ---------- */
+  // seats: [{put, folded}] -> [{amount, who:[seat]}], main pot first
+  function pots(seats) {
+    const out = []; let prev = 0;
+    const levels = [...new Set(seats.filter(s => !s.folded && s.put > 0).map(s => s.put))].sort((a, b) => a - b);
+    levels.forEach((lv, k) => {
+      const last = k === levels.length - 1;
+      const amount = seats.reduce((t, s) => t + Math.max(0, (last ? s.put : Math.min(s.put, lv)) - prev), 0), who = [];
+      seats.forEach((s, i) => { if (!s.folded && s.put >= lv) who.push(i); });
+      const p = out[out.length - 1];
+      if (p && p.who.length === who.length) p.amount += amount; else out.push({ amount, who });
+      prev = lv;
+    });
+    return out;
+  }
+  // Split evenly; odd chips go one by one to the winners closest to the left of the button
+  function split(amount, winners, btn, n) {
+    const order = winners.slice().sort((a, b) => (a - btn - 1 + n) % n - (b - btn - 1 + n) % n), each = Math.floor(amount / order.length), odd = amount % order.length, r = {};
+    order.forEach((w, i) => { r[w] = each + (i < odd ? 1 : 0); }); return r;
+  }
+
+  /* ---------- table ---------- */
+  const BLINDS = [[10, 20], [15, 30], [25, 50], [50, 100], [75, 150], [100, 200], [150, 300], [250, 500], [500, 1000], [1000, 2000]];
+  const blinds = no => BLINDS[Math.min(BLINDS.length - 1, Math.floor((no - 1) / 10))];
+  const newTable = stacks => ({ no: 0, btn: -1, bbAt: -1, seats: stacks.map(stack => ({ stack })), h: null });
+  const alive = t => t.seats.map((s, i) => s.stack > 0 ? i : -1).filter(i => i >= 0);
+  const after = (list, i) => list.find(x => x > i) ?? list[0];
+  function pay(s, n) { n = Math.min(n, s.stack); s.stack -= n; s.bet += n; s.put += n; return n; }
+
+  // Deals a hand into table.h. The deck order is fixed here, so a saved hand always plays out the same.
+  function newHand(t, rnd = Math.random, deck = shuffled(rnd)) {
+    const a = alive(t); if (a.length < 2) return null;
+    t.no++; const [sb, bb] = blinds(t.no); deck = deck.slice();
+    let btn = t.no === 1 ? a[Math.floor(rnd() * a.length)] : after(a, t.btn), s, b;
+    if (a.length === 2) { b = after(a, btn); if (b === t.bbAt) { b = btn; btn = after(a, b); } s = btn; } // heads-up: the button is the small blind, and nobody pays the big blind twice in a row
+    else { s = after(a, btn); b = after(a, s); }
+    t.btn = btn; t.bbAt = b;
+    t.seats.forEach((x, i) => Object.assign(x, { bet: 0, put: 0, folded: !a.includes(i), out: !a.includes(i), at: null, last: '', cards: [] }));
+    let i = btn; for (let k = 0; k < a.length * 2; k++) { i = after(a, i); t.seats[i].cards.push(deck.pop()); }
+    pay(t.seats[s], sb); pay(t.seats[b], bb); t.seats[s].last = 'Small blind'; t.seats[b].last = 'Big blind'; for (const x of [s, b]) if (!t.seats[x].stack) t.seats[x].last = 'All-in';
+    t.h = { sb, bb, btn, sbAt: s, deck, board: [], street: 0, bet: bb, minRaise: bb, raises: 0, cur: b, phase: 'act', result: null };
+    advance(t); return t.h;
+  }
+  const live = t => t.seats.filter(s => !s.folded), canAct = s => !s.folded && s.stack > 0;
+  const total = t => t.seats.reduce((n, s) => n + s.put, 0);
+  function advance(t) {
+    const h = t.h, n = t.seats.length;
+    if (live(t).length === 1) return close(t);
+    const actors = t.seats.filter(canAct);
+    for (let k = 1; k <= n; k++) {
+      const i = (h.cur + k) % n, s = t.seats[i]; if (!canAct(s)) continue;
+      if (s.bet < h.bet && (actors.length > 1 || s.bet < Math.max(...t.seats.map((x, j) => j === i || x.folded ? 0 : x.bet)))) { h.cur = i; h.phase = 'act'; return; }
+      if (s.at === null && s.bet >= h.bet && actors.length > 1) { h.cur = i; h.phase = 'act'; return; }
+    }
+    close(t);
+  }
+  // Betting round is over: hand back whatever nobody called
+  function close(t) {
+    const h = t.h, by = t.seats.map((s, i) => [s.bet, i]).sort((a, b) => b[0] - a[0]), extra = by[0][0] - by[1][0], s = t.seats[by[0][1]];
+    if (extra > 0) { s.stack += extra; s.bet -= extra; s.put -= extra; h.back = { i: by[0][1], n: extra }; }
+    h.cur = -1; h.phase = live(t).length === 1 || h.street === 3 ? 'show' : 'deal';
+  }
+  // What the player to act may do. Raises are always "to" a total bet for this street.
+  function legal(t) {
+    const h = t.h, s = t.seats[h.cur], call = Math.min(s.stack, Math.max(0, h.bet - s.bet)), max = s.bet + s.stack;
+    // A short all-in does not reopen the betting: whoever already acted needs a full raise in front of them to raise again
+    const open = s.at === null || h.bet - s.at >= h.minRaise, rivals = t.seats.some(x => x !== s && canAct(x));
+    return { call, check: call === 0, raise: open && rivals && max > h.bet, min: Math.min(max, h.bet + h.minRaise), max };
+  }
+  function act(t, a) {
+    const h = t.h, s = t.seats[h.cur], l = legal(t); if (h.phase !== 'act') throw Error('nobody to act');
+    if (a.t === 'fold') { s.folded = true; s.last = 'Fold'; }
+    else if (a.t === 'raise') {
+      const to = Math.floor(a.to); if (!l.raise || !(to >= l.min && to <= l.max)) throw Error('illegal raise to ' + a.to);
+      const size = to - h.bet, opened = h.bet === 0; pay(s, to - s.bet); if (size >= h.minRaise) h.minRaise = size; h.bet = to; h.raises++;
+      s.last = s.stack ? (opened ? 'Bet ' : 'Raise ') + to.toLocaleString('en-US') : 'All-in';
+    } else if (a.t === 'check') { if (!l.check) throw Error('cannot check'); s.last = 'Check'; }
+    else if (a.t === 'call') { if (l.check) throw Error('nothing to call'); const n = pay(s, l.call); s.last = s.stack ? 'Call ' + n.toLocaleString('en-US') : 'All-in'; }
+    else throw Error('unknown action');
+    s.at = h.bet; advance(t);
+  }
+  // Moves a closed betting round on: next street, or the showdown
+  function step(t) {
+    const h = t.h;
+    if (h.phase === 'show') return settle(t);
+    if (h.phase !== 'deal') throw Error('nothing to step');
+    h.deck.pop(); for (let k = h.street === 0 ? 3 : 1; k--;) h.board.push(h.deck.pop());
+    h.street++; h.bet = 0; h.minRaise = h.bb; h.raises = 0; h.cur = h.btn; delete h.back;
+    t.seats.forEach(s => { s.bet = 0; s.at = null; if (!s.folded && s.stack) s.last = ''; });
+    advance(t);
+  }
+  function settle(t) {
+    const h = t.h, list = pots(t.seats), shown = live(t).length > 1, win = {}, hands = {};
+    if (shown) t.seats.forEach((s, i) => { if (!s.folded) { const cs = s.cards.concat(h.board), v = score(cs); hands[i] = { v, name: name(v), best: best(cs) }; } });
+    const res = list.map(p => {
+      const top = shown ? Math.max(...p.who.map(i => hands[i].v)) : 0, winners = shown ? p.who.filter(i => hands[i].v === top) : p.who, shares = split(p.amount, winners, h.btn, t.seats.length);
+      for (const i in shares) { win[i] = (win[i] || 0) + shares[i]; t.seats[i].stack += shares[i]; }
+      return { amount: p.amount, winners };
+    });
+    h.result = { shown, pots: res, win, hands, pot: list.reduce((n, p) => n + p.amount, 0) }; h.phase = 'done';
+  }
+
+  /* ---------- bots ---------- */
+  const BOTS = {
+    tight: { enter: .76, open: .87, loose: -.05, push: .4, bluff: .03 },
+    loose: { enter: .44, open: .9, loose: .08, push: .22, bluff: .06 },
+    aggressive: { enter: .6, open: .7, loose: .03, push: .68, bluff: .15 }
+  };
+  // Only what the player in seat i could see at a real table
+  function view(t, i) {
+    const h = t.h, s = t.seats[i], n = t.seats.length, order = []; for (let k = 1; k <= n; k++) { const j = (h.btn + k) % n; if (!t.seats[j].folded) order.push(j); }
+    return { cards: s.cards.slice(), board: h.board.slice(), street: h.street, bb: h.bb, pot: total(t), bet: h.bet, mine: s.bet, stack: s.stack, rivals: live(t).length - 1, raises: h.raises, late: order.indexOf(i) / Math.max(1, order.length - 1), ...legal(t) };
+  }
+  // Chance to win against random hands, sampled from the cards this player cannot see
+  function equity(cards, board, rivals, n, rnd) {
+    const used = new Set(cards.concat(board)), pool = []; for (let c = 0; c < 52; c++) if (!used.has(c)) pool.push(c);
+    const need = 5 - board.length, take = need + rivals * 2; let w = 0;
+    for (let k = 0; k < n; k++) {
+      for (let i = 0; i < take; i++) { const j = i + Math.floor(rnd() * (pool.length - i)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const b = board.concat(pool.slice(0, need)), me = score(cards.concat(b)); let tie = 1, lost = false;
+      for (let r = 0; r < rivals && !lost; r++) { const v = score([pool[need + r * 2], pool[need + r * 2 + 1], ...b]); if (v > me) lost = true; else if (v === me) tie++; }
+      if (!lost) w += 1 / tie;
+    }
+    return w / n;
+  }
+  // Points for a starting hand (pairs, high cards, suited, connected)
+  function points([a, b]) {
+    let hi = Math.max(a >> 2, b >> 2), lo = Math.min(a >> 2, b >> 2), gap = hi - lo;
+    const base = r => r === 12 ? 10 : r === 11 ? 8 : r === 10 ? 7 : r === 9 ? 6 : (r + 2) / 2;
+    let v = gap === 0 ? Math.max(5, base(hi) * 2) : base(hi) + (lo >= 8 ? 1.5 : 0) + ((a & 3) === (b & 3) ? 2 : 0) - [0, 0, 1, 2, 4][Math.min(4, gap)] * (gap > 0 ? 1 : 0) - (gap > 4 ? 1 : 0) + (gap <= 2 && hi < 10 ? 1 : 0);
+    return v + lo / 100;
+  }
+  // Share of all starting hands this one beats, 0..1
+  let table = null;
+  function preflop(cs) {
+    if (!table) { table = []; for (let a = 0; a < 52; a++) for (let b = a + 1; b < 52; b++) table.push(points([a, b])); table.sort((x, y) => x - y); }
+    const v = points(cs); let lo = 0, hi = table.length; while (lo < hi) { const m = (lo + hi) >> 1; table[m] < v ? lo = m + 1 : hi = m; } return lo / table.length;
+  }
+  function decide(v, kind, rnd = Math.random, sims = 140) {
+    const p = BOTS[kind], noise = (rnd() - .5) * .09, odds = v.call / (v.pot + v.call || 1), pass = v.check ? { t: 'check' } : { t: 'fold' }, stay = v.check ? { t: 'check' } : { t: 'call' };
+    const raise = k => {
+      if (!v.raise) return stay;
+      let to = v.bet + Math.max(v.bb, (v.pot + v.call) * k); const unit = Math.max(5, v.bb / 2); to = Math.round(to / unit) * unit;
+      if (to - v.mine > v.stack * .6) to = v.max; return { t: 'raise', to: Math.max(v.min, Math.min(v.max, to)) };
+    };
+    const risk = v.call / Math.max(1, v.stack + v.mine);
+    if (v.street === 0) {
+      const s = preflop(v.cards) + noise + (v.late - .5) * .1, cost = Math.min(1, Math.max(0, v.call / v.bb - 1) / 12), need = v.check ? 0 : p.enter + (1 - p.enter) * (cost * .55 + Math.max(0, risk - .25) * .9);
+      if (s < need) return v.raise && v.raises === 0 && rnd() < p.bluff * .5 ? raise(.8) : pass;
+      if (s > p.open + (1 - p.open) * Math.min(.9, v.raises * .45) && rnd() < .55 + p.push * .5) return raise(.6 + rnd() * .5);
+      return stay;
+    }
+    const e = equity(v.cards, v.board, v.rivals, sims, rnd), fair = 1 / (v.rivals + 1), bet = v.call / Math.max(1, v.pot - v.call);
+    const s = e + noise + (v.late - .5) * .05 + p.loose - Math.min(1.5, bet) * .1 - Math.max(0, v.raises - 1) * .05; // a big bet usually means a real hand
+    if (e > .8 && rnd() > .25 + v.raises * .15) return raise(.5 + rnd() * .6);
+    if (v.check) return s > fair + .2 && rnd() < p.push + .12 || rnd() < p.bluff * (1.3 - v.rivals * .25) ? raise(.4 + rnd() * .4) : { t: 'check' };
+    if (s > .7 && v.raises < 2 && rnd() < p.push * .8) return raise(.5 + rnd() * .5);
+    if (s > odds + .05 + Math.max(0, risk - .4) * .2) return { t: 'call' };
+    return v.raise && v.raises < 2 && rnd() < p.bluff * .4 ? raise(.7) : { t: 'fold' };
+  }
+
+  /* ---------- rewards ---------- */
+  const XP_CAP = 40;
+  // Half an XP per big blind won, so rising blinds do not inflate it, and never more than the cap
+  const xpFor = (won, put, bb) => won > put ? Math.max(1, Math.min(XP_CAP, Math.round(won / bb / 2))) : 0;
+
+  /* ---------- online ---------- */
+  // What seat i may know. Built from a list of what is public, so anything added to a table later stays secret until it is named here.
+  function seen(t, i) {
+    const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k] !== undefined).map(k => [k, o[k]])), h = t.h, open = h.phase === 'done' && h.result.shown;
+    return { ...pick(t, ['no', 'btn', 'bbAt']), seats: t.seats.map((s, j) => ({ ...pick(s, ['stack', 'bet', 'put', 'folded', 'out', 'at', 'last']), cards: j === i || (open && !s.folded) ? s.cards : [] })), h: pick(h, ['sb', 'bb', 'btn', 'sbAt', 'board', 'street', 'bet', 'minRaise', 'raises', 'cur', 'phase', 'result', 'back']) };
+  }
+  // The same table counted from another seat: online everybody sees themselves as seat 0
+  function rotate(t, by) {
+    const n = t.seats.length, m = i => i < 0 ? i : (i - by + n) % n, keys = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [m(+k), v])), h = t.h, r = h.result;
+    return { ...t, btn: m(t.btn), bbAt: m(t.bbAt), seats: t.seats.map((_, i) => t.seats[(i + by) % n]), h: { ...h, btn: m(h.btn), sbAt: m(h.sbAt), cur: m(h.cur), ...(h.back ? { back: { ...h.back, i: m(h.back.i) } } : {}), result: r && { ...r, win: keys(r.win), hands: keys(r.hands), pots: r.pots.map(p => ({ ...p, winners: p.winners.map(m) })) } } };
+  }
+  // A table with friends pays a little XP and never chips: more for beating more friends, nothing when it was given away early
+  const CAPF = 100, friendXp = ({ won, left, hands, pals }) => pals < 2 || (left && hands < 5) ? 0 : won ? 20 * (pals - 1) : hands >= 10 ? 10 : 0;
+  return { seen, rotate, friendXp, CAPF, R, U, score, cat, name, best, shuffled, pots, split, blinds, newTable, alive, newHand, legal, act, step, total, view, equity, preflop, decide, xpFor, XP_CAP, BOTS };
+})();
+if (typeof module !== 'undefined') module.exports = KE;
+
+return module.exports; })();
 
 /* ---------- what a room needs to know about a game ----------
    turn: the seat to move, -1 when over. act: the state after what a seat asked for, or null if that is not allowed.
-   over: {w: seat, -1 = draw} or null. view: what one seat may see (Fourfall has no secrets). */
+   over: {w: seat, -1 = draw} or null. view: what one seat may see (Fourfall has no secrets). left: who wins when a seat is given up, null = play on.
+   auto: what happens by itself and after how long. States are never changed, only replaced, so a timer can tell whether it is still wanted.
+   clock: a turn has a time limit, then pass is played. subs: a bot plays for people who are away or left. Otherwise the other one may claim the win. */
+const deck = () => { const d = Array.from({ length: 52 }, (_, i) => i); for (let i = 51; i > 0; i--) { const j = crypto.randomInt(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; };
+const fair = () => crypto.randomInt(2 ** 32) / 2 ** 32, KINDS = ['tight', 'loose', 'aggressive'], STACK = 2000;
+const kick = (g, ev, f) => { const T = structuredClone(g.T); f(T); return { T, k: g.k + 1, ev }; }; // k counts what happened, ev says what it was
+const inGame = T => T.seats.map((s, i) => s.out || (T.h.phase === 'done' && !s.stack) ? -1 : i).filter(i => i >= 0);
+const leader = T => T.seats.reduce((b, s, i) => s.stack > T.seats[b].stack ? i : b, 0);
 const TABLES = {
+  kicker: {
+    seats: 4, min: 2, levels: 3, uniq: true, clock: true, subs: true,
+    start: (first, r) => { const T = KE.newTable(r.seats.map(s => s ? STACK : 0)); KE.newHand(T, fair, deck()); return { T, k: 0, ev: { n: 1 } }; },
+    turn: g => g.T.h.phase === 'act' ? g.T.h.cur : -1,
+    act: (g, seat, o) => {
+      if (g.T.h.phase !== 'act' || g.T.h.cur !== seat || o.at !== g.k || !['fold', 'check', 'call', 'raise'].includes(o.t) || (o.t === 'raise' && !Number.isInteger(o.to))) return null;
+      const a = o.t === 'raise' ? { t: 'raise', to: o.to } : { t: o.t }; try { return kick(g, { i: seat, a, b: g.T.h.bet }, T => KE.act(T, a)); } catch (e) { return null; }
+    },
+    auto: g => {
+      const h = g.T.h; if (h.phase === 'act') return null;
+      if (h.phase === 'done') return { ms: h.result.shown ? 7000 : 3800, run: () => kick(g, { n: 1 }, T => KE.newHand(T, fair, deck())) };
+      return { ms: g.ev.s ? 1900 : 1000, run: () => kick(g, { s: 1 }, T => KE.step(T)) };
+    },
+    over: (g, r) => { if (g.T.h.phase !== 'done') return null; const a = inGame(g.T); return a.length === 1 ? { w: a[0] } : a.some(i => r.seats[i] && r.seats[i].pub) ? null : { w: leader(g.T) }; },
+    left: (g, i, r) => { const a = inGame(g.T), o = a.filter(x => x !== i); return o.length === 1 && a.length === 2 ? o[0] : o.some(x => r.seats[x].pub) ? null : leader(g.T); },
+    pass: g => ({ t: KE.legal(g.T).check ? 'check' : 'fold', at: g.k }),
+    bot: (g, lv) => ({ ...KE.decide(KE.view(g.T, g.T.h.cur), KINDS[lv], fair, 100), at: g.k }),
+    view: (g, i) => ({ T: KE.seen(g.T, i), k: g.k, ev: g.ev })
+  },
   fourfall: {
-    seats: 2, levels: 3,
+    seats: 2, min: 2, levels: 3, left: (g, i) => 1 - i,
     start: first => FF.create(first + 1),
     turn: g => g.w ? -1 : g.t - 1,
     act: (g, seat, o) => g.w || g.t - 1 !== seat || o.at !== g.m.length ? null : FF.drop(g, o.c),
@@ -171,7 +433,7 @@ const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', FACES = 6;
 
 module.exports = function online({ file, send, body, accOf, who, env = {} }) {
   const T = (k, d) => +env['ONLINE_' + k] || d; // tests run with shorter times
-  const AWAY = T('AWAY', 60000), TURN = T('TURN', 120000), IDLE = T('IDLE', 30 * 60000), BEAT = T('BEAT', 20000), TICK = T('TICK', 5000), STALE = BEAT * 2.5, QUIET = T('QUIET', 4000), BOT = T('BOT', 900);
+  const AWAY = T('AWAY', 60000), TURN = T('TURN', 120000), IDLE = T('IDLE', 30 * 60000), BEAT = T('BEAT', 20000), TICK = T('TICK', 5000), STALE = BEAT * 2.5, QUIET = T('QUIET', 4000), BOT = T('BOT', 900), CLOCK = T('CLOCK', 40000), PACE = T('PACE', 100) / 100; // CLOCK: a turn in poker, a quarter of it for somebody who let the last one run out
   const MAXROOMS = 200, MAXSESS = 400, PERMIN = 240;
   const rooms = new Map(), sess = new Map(), pubs = new Map(), at = new Map(); // code, session key, profile id -> public id, public id -> code
   const now = () => Date.now(), rnd = (n, abc = ABC) => Array.from({ length: n }, () => abc[crypto.randomInt(abc.length)]).join(''), ids = new Map(); // public id -> profile id
@@ -183,7 +445,7 @@ module.exports = function online({ file, send, body, accOf, who, env = {} }) {
   try {
     const o = JSON.parse(fs.readFileSync(file, 'utf8')); for (const [id, p] of Object.entries(o.pubs || {})) { pubs.set(id, p); ids.set(p, id); }
     // everybody is away until they are back, and nobody loses time to the restart
-    for (const r of o.rooms || []) if (TABLES[r.game]) { rooms.set(r.code, r); r.turnAt = now(); for (const s of r.seats) if (s && s.pub) { at.set(s.pub, r.code); s.away = now(); } setTimeout(() => botTurn(r), 1000); }
+    for (const r of o.rooms || []) if (TABLES[r.game]) { rooms.set(r.code, r); r.turnAt = now(); for (const s of r.seats) if (s && s.pub) { at.set(s.pub, r.code); s.away = now(); s.sub = 0; } }
   } catch (e) { if (e.code !== 'ENOENT') console.error('online: could not read', e.message); }
   const stop = () => { if (saving) try { write(); } catch (e) {} };
   for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { stop(); process.exit(0); });
@@ -196,14 +458,17 @@ module.exports = function online({ file, send, body, accOf, who, env = {} }) {
   function view(r, pub) {
     const t = TABLES[r.game], me = seatOf(r, pub), turn = r.phase === 'play' ? t.turn(r.g) : -1, n = now();
     return {
-      code: r.code, game: r.game, phase: r.phase, n: r.n, gid: r.gid, me, host: seatOf(r, r.host), score: r.score, res: r.res, turn, g: r.phase === 'lobby' ? null : t.view(r.g, me),
-      seats: r.seats.map(s => !s ? null : s.gone ? { gone: 1, name: s.name, av: s.av } : s.pub ? { pub: s.pub, ...who(ids.get(s.pub)), ready: s.ready, away: s.away ? n - s.away : 0 } : { bot: s.bot + 1, ready: 1 }),
+      code: r.code, game: r.game, phase: r.phase, n: r.n, gid: r.gid, min: t.min, pals: r.pals, me, host: seatOf(r, r.host), score: r.score, res: r.res, turn, g: r.phase === 'lobby' ? null : t.view(r.g, me),
+      seats: r.seats.map(s => !s ? null : s.gone ? { gone: 1, name: s.name, av: s.av } : s.pub ? { pub: s.pub, ...who(ids.get(s.pub)), ready: s.ready, away: s.away ? n - s.away : 0, sub: s.sub ? 1 : 0 } : { bot: s.bot + 1, ready: 1 }),
       // milliseconds until the win can be claimed, or null
-      claim: claimIn(r, me)
+      claim: claimIn(r, me),
+      // milliseconds this turn still has, or null
+      left: turn >= 0 && t.clock && r.seats[turn] && r.seats[turn].pub && !r.seats[turn].sub ? Math.max(0, until(r, turn) - n) : null
     };
   }
+  const until = (r, i) => r.turnAt + (r.seats[i].slow ? CLOCK / 4 : CLOCK);
   function claimIn(r, me) {
-    if (r.phase !== 'play' || me < 0) return null; const n = now(), turn = TABLES[r.game].turn(r.g), o = [];
+    if (r.phase !== 'play' || me < 0 || TABLES[r.game].subs) return null; const n = now(), turn = TABLES[r.game].turn(r.g), o = [];
     r.seats.forEach((s, i) => { if (i === me || !s || !s.pub) return; if (s.away) o.push(s.away + AWAY - n); if (turn === i) o.push(r.turnAt + TURN - n); });
     return o.length ? Math.max(0, Math.min(...o)) : null;
   }
@@ -215,25 +480,32 @@ module.exports = function online({ file, send, body, accOf, who, env = {} }) {
   /* ---------- the course of a game ---------- */
   function begin(r) {
     const t = TABLES[r.game]; r.first = r.first === undefined ? crypto.randomInt(t.seats) : (r.first + 1) % t.seats;
-    Object.assign(r, { phase: 'play', g: t.start(r.first), gid: rnd(10), seed: crypto.randomInt(2 ** 31), res: null, turnAt: now() }); r.seats.forEach(s => { s.ready = 0; }); changed(r); botTurn(r);
+    r.seats = r.seats.map(s => s && s.gone ? null : s); r.seats.forEach(s => { if (s) s.ready = s.sub = s.slow = 0; });
+    Object.assign(r, { phase: 'play', g: t.start(r.first, r), gid: rnd(10), seed: crypto.randomInt(2 ** 31), res: null, turnAt: now(), pals: people(r).length }); changed(r); drive(r);
   }
-  function finish(r, w, why) { r.phase = 'end'; r.res = { w, why }; if (w >= 0) r.score[w]++; r.seats.forEach(s => { s.ready = 0; }); }
+  function finish(r, w, why) { r.phase = 'end'; r.res = { w, why }; if (w >= 0) r.score[w]++; r.seats.forEach(s => { if (s) s.ready = s.sub = 0; }); }
   function act(r, seat, o) {
     const t = TABLES[r.game], g = t.act(r.g, seat, o); if (!g) return false;
-    r.g = g; r.turnAt = now(); const e = t.over(g); if (e) finish(r, e.w, 'game'); changed(r); if (!e) botTurn(r); return true;
+    put(r, g); return true;
   }
-  function botTurn(r) {
-    if (r.phase !== 'play') return; const t = TABLES[r.game], i = t.turn(r.g), s = r.seats[i]; if (!s || s.pub || s.gone) return;
-    const g = r.g; setTimeout(() => { if (rooms.get(r.code) === r && r.phase === 'play' && r.g === g) act(r, i, t.bot(g, s.bot, r.seed)); }, BOT);
+  function put(r, g) { r.g = g; r.turnAt = now(); const e = TABLES[r.game].over(g, r); if (e) finish(r, e.w, 'game'); changed(r); drive(r); }
+  // Sets off whatever comes next without a person: a bot's move, the next card, the end of somebody's time. Waits while nobody is there to see it.
+  function drive(r) {
+    const there = () => people(r).some(p => !p.away); if (r.phase !== 'play' || !there()) return;
+    const t = TABLES[r.game], g = r.g, later = (ms, f) => setTimeout(() => { if (rooms.get(r.code) === r && r.phase === 'play' && r.g === g && there()) f(); }, ms), a = t.auto && t.auto(g);
+    if (a) return later(a.ms * PACE, () => put(r, a.run()));
+    const i = t.turn(g), s = r.seats[i], bot = () => r.seats[i].sub || !r.seats[i].pub; if (!s) return;
+    if (bot()) return later(BOT * (g.ev && g.ev.n ? 3 : 1), () => { if (bot()) act(r, i, t.bot(g, r.seats[i].bot || 0, r.seed)); });
+    if (t.clock) later(until(r, i) - now(), () => { const p = r.seats[i]; if (bot() || now() < until(r, i) - 20) return; p.slow = 1; act(r, i, t.pass(g)); });
   }
   // back to the lobby: seats of people who left are free again
-  function lobby(r) { r.phase = 'lobby'; r.g = null; r.res = null; r.seats = r.seats.map(s => s && s.gone ? null : s); r.seats.forEach(s => { if (s) s.ready = 0; }); }
+  function lobby(r) { r.phase = 'lobby'; r.g = null; r.res = null; r.seats = r.seats.map(s => s && s.gone ? null : s); r.seats.forEach(s => { if (s) s.ready = s.sub = 0; }); }
   function leave(r, pub) {
     const i = seatOf(r, pub), s = r.seats[i], rest = people(r).filter(p => p !== s); at.delete(pub);
     if (!rest.length) return close(r, 'empty');
     if (r.host === pub) r.host = rest[0].pub;
-    if (r.phase === 'lobby') r.seats[i] = null; else { r.seats[i] = { gone: 1, ...who(ids.get(pub)) }; if (r.phase === 'play') finish(r, seatOf(r, rest[0].pub), 'left'); }
-    changed(r);
+    if (r.phase === 'lobby') r.seats[i] = null; else { r.seats[i] = { gone: 1, ...who(ids.get(pub)) }; if (r.phase === 'play') { const w = TABLES[r.game].left(r.g, i, r); if (w !== null) finish(r, w, 'left'); } }
+    changed(r); drive(r);
   }
   // leaves another room first. A running game has to be finished or left on purpose.
   function free(pub) { const r = roomOf(pub); if (!r) return true; if (r.phase === 'play') return false; leave(r, pub); return true; }
@@ -255,22 +527,24 @@ module.exports = function online({ file, send, body, accOf, who, env = {} }) {
     leave(s, o, r) { leave(r, s.pub); return {}; },
     ready(s, o, r, i) {
       if (r.phase === 'play') return { err: 'bad' }; r.seats[i].ready = o.on ? 1 : 0;
-      if (r.seats.every(x => x && !x.gone && (!x.pub || x.ready))) begin(r); else changed(r); return {};
+      if (r.seats.filter(x => x && !x.gone).length >= TABLES[r.game].min && people(r).every(x => x.ready)) begin(r); else changed(r); return {};
     },
     bot(s, o, r) {
       const x = r.seats[o.seat]; if (r.host !== s.pub || r.phase === 'play' || !Number.isInteger(o.seat) || o.seat < 0 || o.seat >= r.seats.length || (x && x.pub)) return { err: 'bad' };
       if (o.lv !== null && !(Number.isInteger(o.lv) && o.lv >= 0 && o.lv < TABLES[r.game].levels)) return { err: 'bad' };
+      if (o.lv !== null && TABLES[r.game].uniq && r.seats.some(y => y && y.bot === o.lv)) return { err: 'bad' };
       lobby(r); r.seats[o.seat] = o.lv === null ? null : { bot: o.lv }; r.score = r.score.map(() => 0); changed(r); return {};
     },
     back(s, o, r) { if (r.phase !== 'end') return { err: 'bad' }; lobby(r); changed(r); return {}; },
-    act(s, o, r, i) { if (r.phase !== 'play') return { err: 'late' }; if (TABLES[r.game].turn(r.g) !== i) return { err: 'turn' }; return act(r, i, o) ? {} : { err: 'illegal' }; },
+    act(s, o, r, i) { if (r.phase !== 'play') return { err: 'late' }; if (TABLES[r.game].turn(r.g) !== i) return { err: 'turn' }; if (!act(r, i, o)) return { err: 'illegal' }; if (r.seats[i]) r.seats[i].slow = 0; return {}; },
     claim(s, o, r, i) { if (claimIn(r, i) !== 0) return { err: 'early' }; finish(r, i, 'claim'); changed(r); return {}; },
     react(s, o, r, i) { if (!Number.isInteger(o.e) || o.e < 0 || o.e >= FACES) return { err: 'bad' }; if (now() - s.face < 1000) return { err: 'slow' }; s.face = now(); every(r, () => ({ t: 'react', seat: i, e: o.e })); return {}; }
   };
   const ROOMLESS = ['ping', 'create', 'join'];
 
   /* ---------- being there: an open connection that answered the last heartbeats ---------- */
-  function back(pub) { const r = roomOf(pub), p = r && r.seats[seatOf(r, pub)]; if (p && p.away) { p.away = 0; changed(r); } }
+  function back(pub) { const r = roomOf(pub), p = r && r.seats[seatOf(r, pub)]; if (!p || !p.away) return; const paused = people(r).every(x => x.away);
+    p.away = 0; p.sub = 0; if (r.phase === 'play' && TABLES[r.game].clock && (paused || r.seats[TABLES[r.game].turn(r.g)] === p)) r.turnAt = now(); changed(r); if (paused || TABLES[r.game].subs) drive(r); }
   function gone(pub, since) {
     const r = roomOf(pub), p = r && r.seats[seatOf(r, pub)]; if (!p || p.away || here(pub)) return; p.away = since; save();
     // a short gap, like a reload, is not worth telling anyone
@@ -280,7 +554,11 @@ module.exports = function online({ file, send, body, accOf, who, env = {} }) {
   const timer = setInterval(() => {
     const n = now(), hb = n - beat >= BEAT; if (hb) beat = n; if (n - minute >= 60000) { minute = n; sess.forEach(s => { s.hits = 0; }); }
     for (const [k, s] of sess) { if (s.res && hb) s.res.write('event: hb\ndata: 1\n\n'); if (s.res && n - s.seen > STALE) gone(s.pub, s.seen); if (!s.res && n - s.seen > 10 * 60000) sess.delete(k); }
-    for (const r of [...rooms.values()]) if (n - r.at > IDLE) close(r, 'idle');
+    for (const r of [...rooms.values()]) {
+      if (n - r.at > IDLE) { close(r, 'idle'); continue; }
+      // away for too long: a bot plays on for them until they are back, as long as somebody is there to play with
+      if (r.phase === 'play' && TABLES[r.game].subs && people(r).some(p => !p.away)) { const l = people(r).filter(p => p.away && !p.sub && n - p.away >= AWAY); if (l.length) { l.forEach(p => { p.sub = 1; }); changed(r); drive(r); } }
+    }
   }, TICK); timer.unref();
 
   function hello(req, res, o) {

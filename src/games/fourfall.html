@@ -186,7 +186,8 @@ function netShow(){if(!G2||air||!R||!R.g)return;const g=R.me?FR.flip(R.g):R.g,a=
  if(a.length+1==b.length&&a.every((c,i)=>c==b[i])&&!away)return netFall(b[b.length-1]);
  if(a.length==b.length+1&&b.every((c,i)=>c==a[i])&&G2.own&&performance.now()-G2.own<4000)return state();
  if(a.join()!=b.join()){G2={...G2,g};draw()}else G2={...G2,g};netSettle();state()}
-window.__net=d=>{if(d.up!==undefined)up=d.up;if(d.react){const e=$(d.react.seat==R?.me?'s1':'s2'),x=document.createElement('em');e.querySelectorAll('.rx').forEach(y=>y.remove());x.className='rx';x.style.fontStyle='normal';x.textContent=FACES[d.react.e];e.append(x);setTimeout(()=>x.remove(),2400);return}
+window.__net=d=>{if(d.quit){const r=d.quit,o=S.on;if(!r.seats[1-r.me].bot&&!o.ids.includes(r.gid)){S.on={...o,lost:o.lost+1,ids:o.ids.concat(r.gid).slice(-40)};save()}return} /* giving up is a loss */
+ if(d.up!==undefined)up=d.up;if(d.react){const e=$(d.react.seat==R?.me?'s1':'s2'),x=document.createElement('em');e.querySelectorAll('.rx').forEach(y=>y.remove());x.className='rx';x.style.fontStyle='normal';x.textContent=FACES[d.react.e];e.append(x);setTimeout(()=>x.remove(),2400);return}
  R=d.room;netAt=performance.now();if(!R||R.phase=='lobby'){if(G2){G2=null;halt(1);draw();if(!away)think()}else state();return}
  if(!G2||G2.gid!==R.gid){halt(1);calm();aim=-1;G2={g:R.me?FR.flip(R.g):R.g,mode:4,gid:R.gid};draw()}if(d.no)G2.own=0;netShow();state()};
 setInterval(()=>{if(G2&&!away&&R.phase=='play'&&!air)netShow()},1000);

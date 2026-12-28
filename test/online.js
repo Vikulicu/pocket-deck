@@ -1,21 +1,24 @@
 // Rooms over real HTTP against a throwaway server: full games, cheating, dropped connections, restarts, bots, limits, and nothing secret in any message.
-const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), FF = require('../src/games/fourfall.engine.js');
+const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), FF = require('../src/games/fourfall.engine.js'), KE = require('../src/games/kicker.engine.js');
 const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rooms-')); let fail = 0, base = '', srv, count = 0;
 const check = (ok, what) => { count++; if (!ok) { fail++; console.log('FAILED ' + what); } }, wait = ms => new Promise(r => setTimeout(r, ms)), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const until = async (f, ms = 8000) => { for (let t = Date.now(); Date.now() - t < ms; await wait(15)) { const v = await f(); if (v) return v; } return null; };
 async function up(env = {}, port = 0) {
   for (const f of ['server.js', 'parlor.html', 'online.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
-  srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: port, ONLINE_AWAY: 1500, ONLINE_TURN: 60000, ONLINE_BEAT: 400, ONLINE_TICK: 100, ONLINE_QUIET: 100, ONLINE_BOT: 20, ...env } }); srv.stderr.on('data', d => { fail++; console.log('SERVER ' + d); });
+  srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: port, ONLINE_AWAY: 1500, ONLINE_TURN: 60000, ONLINE_BEAT: 400, ONLINE_TICK: 100, ONLINE_QUIET: 100, ONLINE_BOT: 20, ONLINE_PACE: 2, ONLINE_CLOCK: 1600, ...env } }); srv.stderr.on('data', d => { fail++; console.log('SERVER ' + d); });
   const p = await new Promise(r => srv.stdout.on('data', d => { const m = String(d).match(/pocket deck on (\d+)/); if (m) r(m[1]); })); base = 'http://127.0.0.1:' + p; return +p;
 }
 const down = () => new Promise(r => { srv.once('exit', r); srv.kill('SIGKILL'); });
-const ids = [], raw = []; // every profile id, every byte the server sent about rooms
+const people = [], ids = [], raw = []; // every profile id, every byte the server sent about rooms
 class Player {
-  constructor(name, ip = '10.1.0.1') { this.name = name; this.ip = ip; this.id = 'secret' + name.padEnd(14, 'x') + ids.length + 'q'; ids.push(this.id); this.room = null; this.events = []; this.beats = 0; }
+  constructor(name, ip = '10.1.0.1') { people.push(this); this.name = name; this.ip = ip; this.id = 'secret' + name.padEnd(14, 'x') + ids.length + 'q'; ids.push(this.id); this.room = null; this.events = []; this.beats = 0; }
   h() { return { 'Content-Type': 'application/json', 'X-Forwarded-For': this.ip }; }
   async signup(account = true) { const o = { id: this.id, name: this.name, av: 'nona:a_fox', games: {}, saves: {}, upd: 1 }; await fetch(base + '/api/profile/' + this.id, { method: 'PUT', headers: this.h(), body: JSON.stringify(o) }); if (account) await fetch(base + '/api/account/register', { method: 'POST', headers: this.h(), body: JSON.stringify({ id: this.id, password: 'hunter22' }) }); return this; }
   async post(cmd, o = {}) { const r = await fetch(base + '/api/online/' + cmd + (cmd === 'hello' ? '' : '?s=' + this.s), { method: 'POST', headers: this.h(), body: JSON.stringify(o) }), t = await r.text(); raw.push(t); const j = JSON.parse(t); this.status = r.status; if ('room' in j) this.take(j.room); return j; }
-  take(r) { if (!r || !this.room || r.code !== this.room.code || r.n >= this.room.n) this.room = r; }
+  take(r) { if (r && r.game === 'kicker') this.spy(r); if (!r || !this.room || r.code !== this.room.code || r.n >= this.room.n) this.room = r; }
+  // every poker message this player ever gets: own cards are noted, anybody else's only at a showdown
+  spy(r) { if (!r.g) return; const { T } = r.g, h = T.h, key = r.gid + ' ' + T.no; this.looks = (this.looks || 0) + 1; T.seats.forEach((s, i) => { if (i === r.me) { if (s.cards.length) (this.own = this.own || {})[key] = { i, c: s.cards }; } else if (s.cards.length) (this.saw = this.saw || []).push({ key, i, c: s.cards, ok: h.phase === 'done' && h.result.shown && !s.folded }); }); if ('deck' in h) this.deck = true; if (h.result) for (const i in h.result.hands) if (T.seats[i].folded || !h.result.shown) this.deck = true;
+    const sum = T.seats.reduce((n, s) => n + s.stack + (h.phase === 'done' ? 0 : s.put), 0); if (sum % 2000 || sum !== (this.sum = this.sum && this.sumId === r.gid ? this.sum : sum)) this.badSum = sum; this.sumId = r.gid; }
   async hello() { const j = await this.post('hello', { id: this.id }); if (j.s) this.s = j.s; return j; }
   async listen(quiet) { // quiet: does not answer heartbeats, like a phone that is gone
     this.events = []; this.ctl = new AbortController(); const r = await fetch(base + '/api/online/events?s=' + this.s, { signal: this.ctl.signal, headers: { 'X-Forwarded-For': this.ip } }); this.head = r.headers; if (!r.ok) return r.status;
@@ -23,6 +26,7 @@ class Player {
     await until(() => this.events.some(e => e.t === 'hello')); return 200;
   }
   drop() { this.ctl.abort(); }
+  pubId(other) { return other.room.seats[this.room.me].pub; }
   async on() { await this.hello(); await this.listen(); return this; }
   act(c, at) { return this.post('act', { c, at: at === undefined ? this.room.g.m.length : at }); }
 }
@@ -33,6 +37,12 @@ async function play(ps, seed, stopAt = 99) {
     const g = p.room.g, r = await p.act(FF.think(g, 0, seed).c); if (r.err) throw Error('a legal move was refused: ' + r.err); }
 }
 const same = ps => until(() => ps.every(p => p.room && p.room.n === ps[0].room.n && eq(p.room.g, ps[0].room.g) && p.room.phase === ps[0].room.phase));
+// four seats, everybody sits down and is ready
+async function seat(ps) { await ps[0].post('create', { game: 'kicker' }); for (const p of ps.slice(1)) await p.post('join', { code: ps[0].room.code }); for (const p of ps) await p.post('ready', { on: 1 }); await until(() => ps.every(p => p.room.phase === 'play')); }
+// each player decides from nothing but the own view of the table; push: how often they simply go all-in
+async function poker(ps, { push = 0, hands = 1e9, once } = {}) { const n0 = ps[0].room.g.T.no; for (let quiet = Date.now(); ;) {
+  if (ps[0].room.phase === 'end' || ps[0].room.g.T.no >= n0 + hands) return; const p = ps.find(p => p.room.phase === 'play' && p.room.turn === p.room.me && !p.room.seats[p.room.me].sub);
+  if (!p) { if (once) return; if (Date.now() - quiet > 9000) throw Error('poker is stuck'); await wait(4); continue; } quiet = Date.now(); const { T, k } = p.room.g, v = KE.view(T, p.room.me), a = Math.random() < push && v.raise ? { t: 'raise', to: v.max } : Math.random() < push && !v.check ? { t: 'call' } : KE.decide(v, 'loose', Math.random, 30); const r = await p.post('act', { ...a, at: k }); if (r.err && !['turn', 'late'].includes(r.err) && r.room && r.room.g.k === k) throw Error('refused ' + JSON.stringify(a) + ' ' + r.err); if (once) return; } }
 async function table(ps) { await ps[0].post('create', { game: 'fourfall' }); await ps[1].post('join', { code: ps[0].room.code.toLowerCase() }); await ps[0].post('ready', { on: 1 }); await ps[1].post('ready', { on: 1 }); await until(() => ps.every(p => p.room.phase === 'play')); }
 
 const groups = {
@@ -43,6 +53,29 @@ const groups = {
     for (const [a] of [A, B]) { const g = a.room.g; let r = FF.create(a === A[0] ? first : g.m.length % 2 ? (g.w === 3 ? 1 : g.w) : 1); if (a === A[0]) { for (const c of g.m) r = FF.drop(r, c); check(eq(r, g), 'the moves lead to the result'); } check(a.room.res.why === 'game' && a.room.score.reduce((x, y) => x + y) === (g.w < 3 ? 1 : 0), 'the winner gets a point'); }
     await A[1].post('ready', { on: 1 }); check(A[1].room.phase === 'end' && A[1].room.seats[1].ready, 'one rematch is not enough'); await A[0].post('ready', { on: 1 }); check(A[0].room.phase === 'play' && A[0].room.g.t === 3 - first && A[0].room.gid !== gid, 'the other one starts the rematch'); await play(A, 3); check(await same(A), 'rematch ends');
     await all[2].post('react', { e: 3 }); check(await until(() => all[3].events.some(e => e.t === 'react' && e.e === 3 && e.seat === 0)), 'reaction arrives'); check(!all[0].events.some(e => e.t === 'react'), 'reaction stays in the room'); check((await all[2].post('react', { e: 1 })).err === 'slow' && (await all[3].post('react', { e: 'hi' })).err === 'bad', 'no floods, no free text');
+  },
+  async poker() { // four people, a whole table with real decisions and plenty of all-ins, in the end one has everything
+    const ps = await make(4); await seat(ps); check(eq(ps.map(p => p.room.me), [0, 1, 2, 3]) && ps[0].room.pals === 4 && ps[0].room.g.T.seats.every(s => s.stack + s.put === 2000), 'poker four equal stacks'); await poker(ps, { push: .3 });
+    await until(() => ps.every(p => p.room.phase === 'end')); const w = ps[0].room.res.w, T = ps[0].room.g.T; check(ps.every(p => p.room.res.w === w && p.room.g.T.seats[w].stack === 8000) && T.seats.filter(s => s.stack).length === 1, 'poker one player ends with all the chips'); check(ps[0].room.score[w] === 1, 'poker the table counts for the winner');
+    await Promise.all(ps.slice(0, 3).map(p => p.post('ready', { on: 1 }))); check(ps[0].room.phase === 'end', 'poker a rematch waits for everybody'); await ps[3].post('ready', { on: 1 }); check(await until(() => ps.every(p => p.room.phase === 'play' && p.room.g.T.no === 1)), 'poker rematch with fresh stacks');
+  },
+  async pokercheats() {
+    const [a, b, c] = await make(3); await seat([a, b, c]); const ps = [a, b, c]; await until(() => ps.some(p => p.room.turn === p.room.me)); const t = ps.find(p => p.room.turn === p.room.me), o = ps.find(p => p !== t), k = t.room.g.k, l = KE.legal(t.room.g.T), before = JSON.stringify(t.room.g), go = (p, x) => p.post('act', { at: k, ...x }).then(r => r.err || 'ok');
+    check(await go(o, { t: 'fold' }) === 'turn', 'poker out of turn'); for (const x of [{ t: 'raise', to: l.min - 1 }, { t: 'raise', to: l.max + 1 }, { t: 'raise', to: -5 }, { t: 'raise', to: 40.5 }, { t: 'raise', to: '60' }, { t: 'raise', to: null }, { t: 'raise' }, { t: 'check' }, { t: 'win' }, { t: '__proto__' }, {}, { t: 'call', at: k + 1 }, { t: 'fold', at: k - 1 }]) check(await go(t, x) === 'illegal', 'poker illegal ' + JSON.stringify(x));
+    await t.post('ping'); check(JSON.stringify(t.room.g) === before, 'poker nothing of it changed the hand'); const r = await Promise.all([go(t, { t: 'call' }), go(t, { t: 'call' })]); check(r.filter(x => x === 'ok').length === 1, 'poker a repeated call counts once'); check((await t.post('claim')).err === 'early', 'poker has nothing to claim');
+    // says nothing for too long: checks or folds, and has less time after that
+    const s = await until(() => ps.find(p => p.room.turn === p.room.me && p.room.left)), n = s.room.g.k, t0 = Date.now(); check(s.room.left > 500 && s.room.left <= 1600, 'poker a turn has a limit'); await until(() => s.room.g.k > n); const e = s.room.g.ev; check(Date.now() - t0 > 700 && ['fold', 'check'].includes(e.a.t) && e.i === s.room.me, 'poker time runs out: ' + e.a.t);
+  },
+  async pokeraway() {
+    const ps = await make(3), [a, b, c] = ps; await seat(ps); await poker(ps, { hands: 1, push: 0 }); const seatNo = c.room.me; c.drop(); check(await until(() => a.room.seats[seatNo].away > 0), 'poker shows who is away'); check(!a.room.seats[seatNo].sub, 'poker no bot at once');
+    const bot = until(() => a.room.phase === 'end' || a.room.seats[seatNo].sub, 9000); let run = true; const others = (async () => { while (run) { await poker([a, b], { once: true, push: 0 }); await wait(10); } })(); check(await bot && a.room.phase === 'play', 'poker a bot takes over after a while'); check(a.room.seats[seatNo].pub === c.pubId(a) && !('bot' in a.room.seats[seatNo]), 'poker the seat still belongs to the person');
+    const k = a.room.g.T.no; await until(() => a.room.g.T.no > k + 1 || a.room.phase === 'end', 9000); check(a.room.phase === 'end' || a.room.g.T.no > k + 1, 'poker goes on without them'); c.room = null; await c.on(); run = false; await others; check(c.room.me === seatNo && (c.room.phase === 'end' || (!c.room.seats[seatNo].sub && !c.room.seats[seatNo].away)), 'poker the seat is given back');
+    if (c.room.phase === 'play') { await c.post('leave'); check(await until(() => a.room.seats[seatNo].gone) && a.room.seats[seatNo].name === c.name, 'poker a bot plays the chips of somebody who left'); if (a.room.phase === 'play') { await b.post('leave'); await until(() => a.room.phase === 'end' || a.room.seats[1].gone); } }
+    const [x, y] = await make(2); await seat([x, y]); check(x.room.g.T.seats.filter(s => s.out).length === 2 && x.room.g.T.seats.length === 4, 'poker works for two'); await y.post('leave'); check(await until(() => x.room.phase === 'end') && x.room.res.why === 'left' && x.room.res.w === 0, 'poker leaving two gives the win away');
+  },
+  async pokerbots() {
+    const [a, b] = await make(2); await a.post('create', { game: 'kicker' }); await b.post('join', { code: a.room.code }); await a.post('bot', { seat: 2, lv: 0 }); check((await a.post('bot', { seat: 3, lv: 0 })).err === 'bad', 'poker every bot sits down once'); await a.post('bot', { seat: 3, lv: 2 }); check(a.room.seats[2].bot === 1 && a.room.seats[3].bot === 3 && a.room.min === 2, 'poker bots are marked'); await a.post('ready', { on: 1 }); await b.post('ready', { on: 1 }); await until(() => [a, b].every(p => p.room.phase === 'play')); await poker([a, b], { push: .45 }); await until(() => a.room.phase === 'end'); const T = a.room.g.T; check(a.room.phase === 'end' && T.seats.reduce((n, s) => n + s.stack, 0) === 8000 && a.room.res.w >= 0, 'poker with bots ends');
+    const [c] = await make(1); await c.post('create', { game: 'kicker' }); await c.post('bot', { seat: 1, lv: 1 }); await c.post('ready', { on: 1 }); check(c.room.phase === 'play' && c.room.pals === 1, 'poker alone with a bot');
   },
   async cheating() {
     const [a, b, c] = await make(3); await table([a, b]); const t = a.room.turn === 0 ? a : b, o = t === a ? b : a, n = t.room.n, before = JSON.stringify(t.room.g);
@@ -79,14 +112,18 @@ const groups = {
     let port = await up(); check((await fetch(base + '/?join=ABCDE')).status === 200, 'the share link opens the app');
     await Promise.all(Object.entries(groups).map(([n, f]) => f().catch(e => { fail++; console.log('FAILED ' + n + ' stopped: ' + e.stack.split('\n').slice(0, 3).join(' ')); })));
     // a restart in the middle of a game, without a chance to say goodbye
-    const [a, b] = await make(2); await table([a, b]); await play([a, b], 9, 6); await same([a, b]); const g = JSON.stringify(a.room.g), code = a.room.code, pub = a.room.seats[0].pub; await wait(250); await down(); port = await up({ ONLINE_IDLE: 1200 }, port);
-    await a.on(); await b.on(); check(a.room && a.room.code === code && JSON.stringify(b.room.g) === g && a.room.seats[0].pub === pub && a.room.me === 0 && b.room.me === 1, 'the game survives a restart'); await play([a, b], 9); check(await same([a, b]) && a.room.phase === 'end', 'and can be finished');
-    check(await until(() => a.events.some(e => e.t === 'closed' && e.why === 'idle') && a.room === null, 4000), 'idle rooms close'); check((await b.post('ready', { on: 1 })).err === 'noroom', 'and are gone');
+    const [a, b] = await make(2); await table([a, b]); await play([a, b], 9, 6); await same([a, b]); const g = JSON.stringify(a.room.g), code = a.room.code, pub = a.room.seats[0].pub; const [k1, k2] = await make(2); await seat([k1, k2]); const kn = k1.room.g.T.no, kc = [k1.room.g.T.seats[0].cards, k2.room.g.T.seats[1].cards]; await wait(250); await down(); port = await up({ ONLINE_IDLE: 4000 }, port);
+    const later = (async () => { const again = [k1, k2]; for (const p of again) { p.room = null; await p.on(); } check(eq(again.map(p => p.room.me), [0, 1]) && again.every((p, i) => eq(p.room.g.T.seats[i].cards, kc[i]) && p.room.g.T.no === kn), 'poker a hand survives a restart, cards included'); await poker(again, { push: .5 }); check(k1.room.phase === 'end', 'poker and is played on'); })();
+    await a.on(); await b.on(); check(a.room && a.room.code === code && JSON.stringify(b.room.g) === g && a.room.seats[0].pub === pub && a.room.me === 0 && b.room.me === 1, 'the game survives a restart'); await play([a, b], 9); check(await same([a, b]) && a.room.phase === 'end', 'and can be finished'); await later;
+    check(await until(() => a.events.some(e => e.t === 'closed' && e.why === 'idle') && a.room === null, 8000), 'idle rooms close'); check((await b.post('ready', { on: 1 })).err === 'noroom', 'and are gone');
     // six friends behind one address, each busy: nobody is cut off; a stranger from there without a profile still is
     const six = await make(6, '10.9.9.9'); const st = (await Promise.all(six.map(async p => { const o = []; for (let i = 0; i < 90; i++) { await p.post('ping'); o.push(p.status); } return o; }))).flat(); check(st.length === 540 && st.every(x => x === 200), 'friends on one Wi-Fi are not limited together');
     const lone = []; for (let i = 0; i < 210; i++) lone.push((await fetch(base + '/nothing', { headers: { 'X-Forwarded-For': '10.8.8.8' } })).status); check(lone[150] === 404 && lone[209] === 429, 'the limit for one address still works'); const log = []; for (let i = 0; i < 205; i++) log.push((await fetch(base + '/api/account/none?id=' + six[1].id, { method: 'POST', body: '{}', headers: { 'X-Forwarded-For': '10.8.8.9' } })).status); check(log[204] === 429, 'a known profile does not lift the limit for account requests'); const s6 = []; for (let i = 0; i < 260; i++) { await six[0].post('ping'); s6.push(six[0].status); } check(s6.at(-1) === 429, 'one session has a limit too');
     // nothing secret in anything that was sent, nor in the public ids
     const text = raw.join('\n'); check(raw.length > 500 && !ids.some(i => text.includes(i)) && !text.includes('secret'), 'no message contains a profile id (' + raw.length + ' checked)'); check(!/hunter22|"hash"|"salt"/.test(text), 'no message contains account data');
+    // hidden cards: nobody was ever sent another player's cards before a showdown, and those shown are the real ones
+    const pk = people.filter(p => p.looks), truth = {}; for (const p of pk) for (const [k, o] of Object.entries(p.own || {})) truth[k + ' ' + o.i] = o.c; const saw = pk.flatMap(p => p.saw || []), looks = pk.reduce((n, p) => n + p.looks, 0), known = saw.filter(x => truth[x.key + ' ' + x.i]);
+    check(looks > 500 && saw.length > 10 && saw.every(x => x.ok) && !pk.some(p => p.deck), 'poker no hidden cards in ' + looks + ' messages'); check(known.length > 5 && known.every(x => eq(truth[x.key + ' ' + x.i], x.c)), 'poker shown cards are the real ones'); check(!text.includes('"deck"') && !pk.some(p => p.badSum), 'poker no deck in any message, chips always add up'); console.log('online poker: ' + looks + ' messages searched, ' + Object.keys(truth).length + ' hands of cards, ' + saw.length + ' shown');
     // the server runs without online.js as well
     await down(); fs.rmSync(path.join(dir, 'online.js')); srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.on('data', d => String(d).includes('pocket deck on') && r())); check((await fetch(base + '/api/lb?game=nona')).status === 200 && (await fetch(base + '/api/online/hello', { method: 'POST', body: '{}' })).status === 404, 'without online.js only online play is off');
   } catch (e) { fail++; console.log('FAILED stopped: ' + e.stack); }

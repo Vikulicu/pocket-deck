@@ -214,6 +214,20 @@ const KE = (() => {
   const XP_CAP = 40;
   // Half an XP per big blind won, so rising blinds do not inflate it, and never more than the cap
   const xpFor = (won, put, bb) => won > put ? Math.max(1, Math.min(XP_CAP, Math.round(won / bb / 2))) : 0;
-  return { R, U, score, cat, name, best, shuffled, pots, split, blinds, newTable, alive, newHand, legal, act, step, total, view, equity, preflop, decide, xpFor, XP_CAP, BOTS };
+
+  /* ---------- online ---------- */
+  // What seat i may know. Built from a list of what is public, so anything added to a table later stays secret until it is named here.
+  function seen(t, i) {
+    const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k] !== undefined).map(k => [k, o[k]])), h = t.h, open = h.phase === 'done' && h.result.shown;
+    return { ...pick(t, ['no', 'btn', 'bbAt']), seats: t.seats.map((s, j) => ({ ...pick(s, ['stack', 'bet', 'put', 'folded', 'out', 'at', 'last']), cards: j === i || (open && !s.folded) ? s.cards : [] })), h: pick(h, ['sb', 'bb', 'btn', 'sbAt', 'board', 'street', 'bet', 'minRaise', 'raises', 'cur', 'phase', 'result', 'back']) };
+  }
+  // The same table counted from another seat: online everybody sees themselves as seat 0
+  function rotate(t, by) {
+    const n = t.seats.length, m = i => i < 0 ? i : (i - by + n) % n, keys = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [m(+k), v])), h = t.h, r = h.result;
+    return { ...t, btn: m(t.btn), bbAt: m(t.bbAt), seats: t.seats.map((_, i) => t.seats[(i + by) % n]), h: { ...h, btn: m(h.btn), sbAt: m(h.sbAt), cur: m(h.cur), ...(h.back ? { back: { ...h.back, i: m(h.back.i) } } : {}), result: r && { ...r, win: keys(r.win), hands: keys(r.hands), pots: r.pots.map(p => ({ ...p, winners: p.winners.map(m) })) } } };
+  }
+  // A table with friends pays a little XP and never chips: more for beating more friends, nothing when it was given away early
+  const CAPF = 100, friendXp = ({ won, left, hands, pals }) => pals < 2 || (left && hands < 5) ? 0 : won ? 20 * (pals - 1) : hands >= 10 ? 10 : 0;
+  return { seen, rotate, friendXp, CAPF, R, U, score, cat, name, best, shuffled, pots, split, blinds, newTable, alive, newHand, legal, act, step, total, view, equity, preflop, decide, xpFor, XP_CAP, BOTS };
 })();
 if (typeof module !== 'undefined') module.exports = KE;
