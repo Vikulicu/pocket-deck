@@ -195,6 +195,12 @@ export const ICONS = {
     const pole = mesh(new THREE.CylinderGeometry(.07, .07, 1.15, 20), plastic(C.cream), .92, 1.35, .5), flag = at(puff(rounded([[0, .36], [.82, 0], [0, -.36]], .1), .18, .07, plastic(C.mint)), .95, 1.6, .5);
     g.add(pole, flag, at(mineBall(.44), -1.06, -1.06, .42)); return g;
   },
+  // pieces of cut glass finding their places, the last one still on its way down
+  tessel() {
+    const part = (c, cells, x, y, z, a) => { const g = group(), s = rounded([[-.5, .44], [-.24, .52], [.5, .47], [.47, -.28], [.26, -.52], [-.47, -.5]], .08);
+      cells.forEach(([u, v], i) => { const o = at(puff(s, .72, .15, plastic(c, { roughness: .2, clearcoat: 1 })), u * 1.08, v * 1.08); if (i % 2) o.rotation.z = PI; g.add(o); }); return at(g, x, y, z, a); };
+    return group(part('#ff6f98', [[0, 0], [0, 1], [0, 2], [1, 0]], -1.62, -1.3, 0, 0), part('#23b9c4', [[0, 0], [1, 0], [1, 1]], .54, -1.3, 0, 0), part('#f6e8d2', [[0, 0]], -.54, -.22, 0, 0), part('#4f7dff', [[0, 0], [0, 1], [-1, 1]], .66, .98, .3, -.13));
+  },
   // two sheets of card folding into one another, a corner turned over on each
   twofold() {
     const sheet = (s, c, flap, t) => { const h = s / 2, f = s * .3, d = .5, g = group(puff(rounded([[-h, h], [h - f, h], [h, h - f], [h, -h], [-h, -h]], .24), d, .16, plastic(c)));

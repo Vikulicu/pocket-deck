@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tessel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/*__KIT_CSS__*/
+:root{--accent:#ff8fb0}
+#app{touch-action:none;--ph:150px;--tc:calc((var(--ph) - 28px)/5.1);--bd:min(94cqw,calc(100cqh - 62px - 88px - var(--ph) - 18px))}
+#info{flex:none;height:88px;display:grid;grid-template-columns:76px 1fr 76px;align-items:center;text-align:center;padding:0 9px}
+#score{font-size:44px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums}
+#best{font-size:14px;color:var(--mut);height:20px;white-space:nowrap}
+#combo{transition:opacity .3s,transform .45s var(--ease)}#combo.off{opacity:0;transform:scale(.7)}
+#combo b{display:block;font-weight:400;font-size:27px;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums}#combo.pop b{animation:pop .35s var(--ease)}
+#combo span{display:flex;gap:5px;justify-content:center;margin-top:6px}#combo u{width:9px;height:9px;border-radius:2.5px;background:#33333a;transition:background .25s}#combo u.on{background:var(--accent)}
+#new{height:44px;width:64px;border-radius:22px;background:#ffffff14;font-size:15px;justify-self:center;transition:transform .15s,background .2s,color .2s}#new:active{transform:scale(.94)}#new.ask{background:var(--accent);color:#24060f}#new.no{visibility:hidden}
+#stage{flex:1;min-height:0;display:grid;place-items:center}
+#bd{--pad:calc(var(--bd)*.018);--u:calc((var(--bd) - 2*var(--pad))/8);position:relative;width:var(--bd);height:var(--bd);border-radius:calc(var(--bd)*.035);background:#0f1014}
+#cells,#fx{position:absolute;inset:var(--pad)}#fx{pointer-events:none;z-index:2}
+/* a stone is a hand-cut piece of glass: no two corners alike, one side catches the light. --cp and --fc come from the .v classes */
+.st{position:absolute;left:0;top:0;width:var(--u);height:var(--u);translate:calc(var(--x)*var(--u)) calc(var(--y)*var(--u))}
+.st::before,.st::after{content:"";position:absolute;inset:3.5%;clip-path:var(--cp);background:#1a1b21}
+.st::after{clip-path:var(--fc);background:none}
+.st.on::before{background:linear-gradient(rgb(0 0 0/var(--s)),rgb(0 0 0/var(--s))),var(--c)}.st.on::after{background:rgb(255 255 255/.2)}
+#cells .gh::before{background:var(--c);opacity:.5}
+#cells .hit::before{background:linear-gradient(rgb(255 255 255/.62),rgb(255 255 255/.62)),var(--c)}#cells .hit::after{background:rgb(255 255 255/.5)}#cells .gh.hit::before{opacity:1}
+#cells .set{animation:set .26s var(--ease)}@keyframes set{from{scale:1.16}}
+#cells.end .on::before{background:#4a4b52}#cells.end .on::after{background:rgb(255 255 255/.07)}#cells.end .st::before{transition:background .35s calc(var(--y)*70ms)}
+.gone{animation:gone .5s cubic-bezier(.4,0,.7,.3) var(--d) both}@keyframes gone{25%{scale:1.14;rotate:0deg;opacity:1}to{scale:.1;rotate:var(--r);opacity:0}}
+@keyframes pop{35%{transform:scale(1.25)}}
+.gain{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font-size:26px;line-height:1.15;text-shadow:0 1px 8px #000,0 0 3px #000;animation:gain 1.05s var(--ease) forwards}.gain small{display:block;font-size:16px}
+@keyframes gain{from{opacity:0;margin-top:14px}25%{opacity:1}70%{opacity:1}to{opacity:0;margin-top:-34px}}
+/* a piece in the tray, on the finger or as the keyboard cursor */
+.pc{position:relative;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u))}
+#cur{position:absolute;z-index:3;left:calc(var(--pad) + var(--kx)*var(--u));top:calc(var(--pad) + var(--ky)*var(--u));pointer-events:none;transition:left .12s var(--ease),top .12s var(--ease)}
+#cur .st::before{clip-path:none;inset:5%;background:none;border:2.5px solid var(--mint);border-radius:22%}#cur.bad .st::before{border-color:#ff5d5d;background:rgb(255 60 60/.18)}#cur .st::after{display:none}
+.shake{animation:shake .32s}@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+#drag{position:absolute;left:0;top:0;z-index:4;pointer-events:none;will-change:transform}#drag .pc{animation:lift .2s var(--ease) backwards;filter:drop-shadow(0 calc(var(--u)*.12) calc(var(--u)*.14) rgb(0 0 0/.55))}
+@keyframes lift{from{transform:var(--from)}}
+#msg{position:absolute;inset:0;z-index:4;border-radius:inherit;background:rgba(6,6,9,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;animation:fade .4s}
+#msg .big{font-size:calc(var(--bd)*.15)}#msg .cnt{font-size:16px;color:#b4b6bb}#msg>*{animation:in .5s var(--ease) backwards}#msg .rew{margin-top:6px}
+#panel{height:var(--ph);display:grid}
+.zone{grid-area:1/1;transition:opacity .3s,transform .45s var(--ease)}.zone.off{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+#tray{display:grid;grid-template-columns:repeat(3,1fr);padding:0 6px;--u:var(--tc)}
+.slot{display:grid;place-items:center;border-radius:26px;min-width:0;min-height:0;margin:6px 2px;cursor:grab}.slot:first-child{border-top-left-radius:76px 60px}.slot:last-child{border-top-right-radius:76px 60px}.slot.free{cursor:default}.slot.sel{box-shadow:inset 0 0 0 2px var(--mint)}
+.slot .pc{transition:opacity .3s}.slot.none .pc{opacity:.32}.slot.held .pc{visibility:hidden}.slot.in .pc{animation:deal .42s var(--ease) calc(var(--i)*60ms) backwards}@keyframes deal{from{opacity:0;transform:translateY(34px) scale(.8)}}
+#zend{display:grid;place-items:center}
+.drag,.drag *{cursor:grabbing!important}
+.sw{--u:21px;position:relative;width:84px;height:42px}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@container (max-height:700px){#info{height:76px}#score{font-size:37px}#app{--ph:132px}#stage,#panel{--ph:132px;--tc:20.4px;--bd:min(94cqw,calc(100cqh - 62px - 76px - 132px - 14px))}}
+@media (min-width:700px) and (min-height:600px){
+#app{--ph:190px;--tc:28px;--bd:min(90cqw,calc(100cqh - 72px - 124px - 190px - 24px))}#stage,#panel{--ph:190px;--tc:28px;--bd:min(90cqw,calc(100cqh - 72px - 124px - 190px - 24px))}
+#info{height:124px;grid-template-columns:1fr 240px 1fr}#score{font-size:62px}#best{font-size:16px}#combo{justify-self:end}#combo b{font-size:36px}#new{justify-self:start;width:84px;font-size:16px}
+#tray{width:560px;margin:0 auto;padding-top:6px}.gain{font-size:34px}.gain small{font-size:19px}}
+/* landscape: board at full height, score above an upright tray beside it */
+@media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
+#app{display:grid;grid-template:72px 108px 1fr/1fr auto 300px 1fr;column-gap:clamp(20px,4cqw,64px)}.top{grid-column:1/-1}
+#stage{grid-area:2/2/-1/3;padding:16px 0 28px;--bd:min(calc(100cqh - 72px - 44px),calc(100cqw - 300px - 3*clamp(20px,4cqw,64px)),860px)}
+#info{grid-area:2/3;height:auto;align-self:end;grid-template-columns:76px 1fr 76px;padding:0}#score{font-size:46px}#best{font-size:15px}#combo,#new{justify-self:center}#combo b{font-size:30px}#new{width:68px;font-size:15px}
+#panel{grid-area:3/3;height:auto;margin:14px 0 28px;max-height:620px;--tc:min(34px,calc((100cqh - 262px)/16.4))}#panel::before{inset:0;border-radius:36px}
+#tray{width:auto;margin:0;padding:8px;grid-template:repeat(3,1fr)/1fr}.slot,.slot:first-child,.slot:last-child{margin:3px;border-radius:26px}}
+@media (prefers-reduced-motion:reduce){.gone,.shake,#drag .pc,.slot.in .pc{animation-duration:.01s;animation-delay:0s}}
+</style>
+</head>
+<body>
+<div id="app">
+ <!--KIT_TOP-->
+ <div id="info"><div id="combo" class="off"><b></b><span><u></u><u></u><u></u></span></div><div><div id="score">0</div><div id="best"></div></div><button id="new">New</button></div>
+ <div id="stage"><div id="bd" role="img" aria-label="Board"><div id="cells"></div><div id="fx"></div><div id="cur" class="pc" hidden></div><div id="msg" hidden></div></div></div>
+ <div id="panel"><div class="zone" id="tray"></div><div class="zone off" id="zend"><button class="pill" id="again">New game</button></div></div>
+ <div id="drag" hidden></div><div id="live" aria-live="polite"></div>
+</div>
+<div id="sheet" hidden><div class="sh" id="sh"></div></div>
+<div id="toast"></div>
+<script>
+const GAME='tessel',KEY='tessel-1';
+/*__KIT_JS__*/
+/*__ENGINE__*/
+/* glass: name, price, the seven colours of the pieces */
+const SETS=[['Courtyard',0,['#ee6a90','#4a78ea','#25b3bd','#f3e6d0','#e6a03f','#8a66dc','#62bd74']],['Harbour',1500,['#3f8fe6','#2f62c4','#7cc9f2','#e4eff6','#ef7d5f','#17a79c','#5a74a8']],['Orchard',1500,['#d9534a','#7fae3e','#b9cf63','#f5ecc9','#f0a03a','#4f8a4b','#b4704a']],['Aurora',4000,['#4fe0b0','#5b7cf5','#58c7ee','#e9fbef','#c6f06a','#a368f0','#ee6fd0']],['Basilica',4000,['#c8394f','#2c5fb8','#d9b44a','#f6e7bd','#e27a35','#7c3f9c','#2c8a78']],['Marble',9000,['#c9c5bd','#8d9099','#aeb2ba','#f4f2ee','#d8b98f','#74777f','#9fa79a']]];
+const DEF=()=>({top:0,set:0,own:[0],st:{games:0,best:0,lines:0,ln:0,pieces:0,top:0},G:null}),GOAL=40;
+const extraStats=()=>({top:S.top}),onMonth=()=>{S.top=0},LBSUB=r=>PB.ic('flame',15)+' '+fmt(r.streak||0)+' · best '+fmt(r.best)+' · combo '+fmt(r.top);
+const statRows=()=>{const s=S.st;return[[fmt(s.best),'Best score'],[fmt(S.bw),'Best this month'],[fmt(s.ln),'Most lines in a game'],[fmt(s.top),'Longest combo'],[fmt(S.bs),'Best streak this month'],[fmt(s.games),'Games'],[fmt(s.lines),'Lines'],[fmt(s.pieces),'Pieces']]};
+const MENU=[['sets','customize','Glass',()=>SETS[S.set][0]],['how','hint','How to play']];
+const SHEETS={set:['Settings',()=>row('Haptics','',seg('hap',['Off','On']))+RESET],
+ how:['How to play',()=>'<div class="cd"><small>Drag the three pieces onto the board in any order. A full row or column clears. The game ends when none of the pieces left has room.</small></div><div class="cd"><small>The three pieces can always all be placed in at least one order, sometimes only after a clear in between.</small></div><div class="cd"><small>Lines cleared together pay 10, 30, 60, 100 and more. Each piece that clears raises the combo, which multiplies them up to ×'+TS.CAP+'. Three pieces without a clear end it: watch the three dots.</small></div><div class="cd"><small>With keys: 1, 2, 3 choose a piece, arrows move it, Space places it, N starts a new game.</small></div><div class="cd"><small>XP and coins come when a game ends. A game that ends before 5 lines, or that you drop before 25, pays nothing. Your streak counts games in a row with '+GOAL+' lines.</small></div>'],
+ sets:['Glass',()=>'<div class="pg">'+SETS.map((p,i)=>'<button class="pk'+(S.set==i?' on':'')+'" data-act="glass" data-i="'+i+'"><span class="sw" style="'+vars(i)+'">'+[1,4,2,5,3,6,4,7].map((c,k)=>stone(k%4,k>>2,c)).join('')+'</span>'+p[0]+'<small>'+(S.own.includes(i)?S.set==i?'In use':'Owned':PB.ic('coin',15)+fmt(p[1]))+'</small></button>').join('')+'</div>']};
+ACT.glass=b=>{const i=+b.dataset.i,p=SETS[i];if(!S.own.includes(i)){if(S.coins<p[1])return toast('You need '+fmt(p[1]-S.coins)+' more coins');if(!b.dataset.s){b.dataset.s=1;b.querySelector('small').textContent='Tap again to buy';return}S.coins-=p[1];S.own.push(i);hud()}S.set=i;save();paint();go('sets')};
+const onReset=()=>{paint();start()};
+kit.load();
+/* ---------- stones: twelve cuts, always the same ones ---------- */
+const CUTS=12,vars=i=>SETS[i][2].map((c,k)=>'--c'+(k+1)+':'+c).join(';'),paint=()=>{$('app').style.cssText=vars(S.set)};
+(()=>{let r=11;const f=(a,b)=>{let v;[v,r]=TS.rnd(r);return a+(b-a)*v},P=a=>'polygon('+a.map(p=>p.map(v=>v.toFixed(1)+'%').join(' ')).join(',')+')';let css='';
+ for(let i=0;i<CUTS;i++){const j=()=>f(0,8),q=[[j(),j()],[100-j(),j()],[100-j(),100-j()],[j(),100-j()]],k=i%4,a=q[k],b=q[(k+1)%4],c=q[(k+2)%4],mix=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t];
+  const cut=q.flatMap((p,n)=>n===(k+2)%4&&i%3?[mix(p,q[(n+3)%4],f(.12,.24)),mix(p,q[(n+1)%4],f(.12,.24))]:[p]); /* most stones lost a corner */
+  css+='.v'+i+'{--cp:'+P(cut)+';--fc:'+P([a,b,mix(b,c,f(.2,.42)),mix(a,q[(k+3)%4],f(.3,.62))])+';--s:'+f(0,.13).toFixed(3)+'}'}
+ const e=document.createElement('style');e.textContent=css;document.head.appendChild(e)})();
+const cut=(x,y)=>'v'+(x*5+y*7+(x*y)%3)%CUTS,stone=(x,y,c)=>'<i class="st on '+cut(x,y)+'" style="--x:'+x+';--y:'+y+';--c:var(--c'+c+')"></i>';
+const piece=p=>{const q=TS.PIECES[p];return'<div class="pc" style="--w:'+q.w+';--h:'+q.h+'">'+q.cells.map(([x,y])=>stone(x,y,q.c)).join('')+'</div>'};
+/* ---------- drawing: board, tray and numbers all follow from S.G ---------- */
+const bd=$('bd'),cells=$('cells'),tray=$('tray'),cu=$('cur'),live=$('live'),dr=$('drag');let shown=true,endT=0,scoreShown=0,sraf=0,ghost='',confT=0;
+cells.innerHTML=Array.from({length:64},(_,i)=>'<i class="st '+cut(i%8,i>>3)+'" style="--x:'+i%8+';--y:'+(i>>3)+'"></i>').join('');const C=[...cells.children];
+tray.innerHTML=[0,1,2].map(i=>'<button class="slot" data-s="'+i+'" style="--i:'+i+'"></button>').join('');const T=[...tray.children];
+const say=t=>{live.textContent=t},nameOf=p=>{const q=TS.PIECES[p];return q.cells.length+(q.cells.length>1?' squares, ':' square, ')+q.w+' wide, '+q.h+' high'};
+function board(){const b=S.G.b;C.forEach((e,i)=>{e.className='st '+cut(i%8,i>>3)+(b[i]?' on':'');if(b[i])e.style.setProperty('--c','var(--c'+b[i]+')')});ghost='';cells.classList.toggle('end',!!S.G.over)
+ bd.setAttribute('aria-label','Board, '+b.filter(Boolean).length+' of 64 squares filled')}
+function drawTray(fresh_){const g=S.G;T.forEach((e,i)=>{const p=g.t[i];e.innerHTML=p<0?'':piece(p);e.className='slot'+(p<0?' free':'')+(fresh_?' in':'');e.setAttribute('aria-label',p<0?'Used':'Piece '+(i+1)+': '+nameOf(p));e.setAttribute('aria-disabled',p<0)});room()}
+/* pieces without room right now are dimmed, the chosen one is ringed */
+function room(){T.forEach((e,i)=>{const p=S.G.t[i];e.classList.toggle('none',p>=0&&!TS.canPlace(S.G.b,p));e.classList.toggle('sel',i===sel)})}
+function score(){const to=S.G.score,from=scoreShown,t0=performance.now();cancelAnimationFrame(sraf);
+ const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/300));scoreShown=from+(to-from)*(1-Math.pow(1-k,3));$('score').textContent=fmt(scoreShown);if(k<1)sraf=requestAnimationFrame(f)};sraf=requestAnimationFrame(f);
+ $('best').textContent=S.st.best||to?'Best '+fmt(Math.max(S.st.best,to)):'Fill a row or column'}
+function state(){const g=S.G,end=!!g.over&&shown;score();
+ const c=$('combo');c.classList.toggle('off',!g.cb||!!g.over);if(g.cb){c.firstChild.textContent='×'+Math.min(TS.CAP,g.cb);[...c.lastChild.children].forEach((e,i)=>e.classList.toggle('on',i<3-g.cold))}
+ $('new').classList.toggle('no',!!g.over);tray.classList.toggle('off',end);$('zend').classList.toggle('off',!end);
+ if(end){const r=TS.reward(g);msg.innerHTML='<div class="cnt">'+(g.rec?'Your best yet':'No room left')+'</div><div class="big">'+fmt(g.score)+'</div><div class="cnt">'+fmt(g.ln)+(g.ln==1?' line':' lines')+(g.top>1?' · longest combo '+g.top:'')+'</div>'+(r.xp?'<div class="rew"><span>'+PB.ic('coin',24)+fmt(r.coins)+'</span><span class="xp">'+PB.ic('xp',24)+fmt(r.xp)+'</span></div>':'')}
+ $('msg').hidden=!end}
+const msg=$('msg');
+/* shows where piece p would land at x, y and which lines would clear; x = null takes it away */
+function aim(p,x,y){const k=x==null?'':p+','+x+','+y;if(k===ghost)return;board();ghost=k;if(x==null)return;const l=TS.preview(S.G.b,p,x,y),q=TS.PIECES[p];if(!l){ghost='';return}
+ for(const[a,b]of q.cells){const e=C[(y+b)*8+x+a];e.classList.add('gh');e.style.setProperty('--c','var(--c'+q.c+')')}
+ if(l.n)C.forEach((e,i)=>{if(l.rows.includes(i>>3)||l.cols.includes(i%8)){e.classList.add('hit','on')}})}
+/* ---------- playing ---------- */
+const open=()=>!S.G.over;
+/* Puts a piece down for good. Everything is saved, and a finished game paid, before anything moves on screen. */
+function place(slot,x,y){const r=TS.play(S.G,slot,x,y);if(!r)return false;const p=TS.PIECES[S.G.t[slot]],up=r.g.cb>S.G.cb;S.G=r.g;if(r.g.over)settle();else save();
+ shown=!r.g.over;board();for(const i of r.cells)C[i].classList.add('set');
+ if(r.lines){burst(r,x+(p.w-1)/2,y+(p.h-1)/2);hap(r.lines>1?[16,30,24]:18)}else hap(8);
+ if(r.lines){const e=document.createElement('div'),n=r.lines,c=r.g.cb;e.className='gain';e.innerHTML='+'+fmt(r.gain)+(n>1||c>1?'<small>'+(n>1?n+' lines':'')+(n>1&&c>1?' · ':'')+(c>1?'combo '+c:'')+'</small>':'');e.style.left=Math.max(20,Math.min(80,(x+p.w/2)*12.5))+'%';e.style.top=Math.max(14,Math.min(88,(y+p.h/2)*12.5))+'%';$('fx').appendChild(e);setTimeout(()=>e.remove(),1100)}
+ if(r.dealt)drawTray(true);else{T[slot].innerHTML='';T[slot].className='slot free';T[slot].setAttribute('aria-label','Used');room()}
+ state();if(up){const c=$('combo');c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}
+ say((r.lines?r.lines+(r.lines>1?' lines':' line')+' cleared, ':'')+r.gain+' points'+(r.dealt&&!r.g.over?', three new pieces':'')+(r.g.over?'. Game over, '+r.g.score+' points':''));
+ if(r.g.over){hap([40,40,80]);T.forEach(e=>e.classList.contains('free')||e.classList.add('shake'));clearTimeout(endT);endT=setTimeout(()=>{shown=true;state()},1300)}
+ return true}
+function burst(r,cx,cy){const h=r.full.map((v,i)=>{const x=i%8,y=i>>3;return r.rows.includes(y)||r.cols.includes(x)?stone(x,y,v).replace('st on','gone st on').replace('--x','--d:'+Math.round(Math.hypot(x-cx,y-cy)*32)+'ms;--r:'+((x*37+y*61)%2?-1:1)*(50+(x*29+y*17)%70)+'deg;--x'):''}).join(''),b=document.createElement('div');b.innerHTML=h;$('fx').appendChild(b);setTimeout(()=>b.remove(),900)}
+/* Pays a game once: "paid" goes into the same save as the coins. */
+function settle(){const g=S.G,s=S.st;if(!g||g.paid)return;kit.roll();const r=TS.reward(g),l=lv(),rec=s.best&&g.score>s.best?1:0;S.G={...g,paid:1,rec};
+ if(g.over||r.xp){s.games++;s.lines+=g.ln;s.pieces+=g.n;s.best=Math.max(s.best,g.score);s.ln=Math.max(s.ln,g.ln);s.top=Math.max(s.top,g.top);S.bw=Math.max(S.bw,g.score);S.top=Math.max(S.top,g.top)}
+ if(g.n)S.streak=g.ln>=GOAL?S.streak+1:0;S.bs=Math.max(S.bs,S.streak);S.coins+=r.coins;S.xp+=r.xp;save();hud();if(lv()>l)toast('Level '+lv())}
+function draw(){clearTimeout(endT);shown=true;$('fx').innerHTML='';board();drawTray();state()}
+function start(){drop();sel=-1;cu.hidden=true;S.G=TS.create(newSeed());save();draw();drawTray(true)}
+const calm=()=>{clearTimeout(confT);$('new').textContent='New';$('new').classList.remove('ask')};
+function renew(){drop();if(S.G.over){if(!shown)return;return start()}if(!S.G.n)return;const b=$('new');if(!b.classList.contains('ask')){b.textContent='Sure?';b.classList.add('ask');clearTimeout(confT);confT=setTimeout(calm,2500);return}calm();const r=TS.reward(S.G);settle();if(r.xp)toast('Last game: +'+fmt(r.xp)+' XP, +'+fmt(r.coins)+' coins');start()}
+$('new').onclick=$('again').onclick=renew;
+/* ---------- dragging: one piece at a time. The game state changes only on a good drop, so whatever interrupts a drag, the piece is still in the tray. ---------- */
+let D=null,backT=0;const app=$('app'),LIFT=54;
+/* takes a piece that is still flying home out of the way */
+const landed=()=>{clearTimeout(backT);dr.hidden=true;dr.innerHTML='';dr.style.transition='';T.forEach(e=>e.classList.remove('held'))};
+/* ends a drag without placing; fly = let the piece travel back to its place */
+function drop(fly){if(!D){landed();return}const d=D;D=null;app.classList.remove('drag');aim();try{app.releasePointerCapture(d.id)}catch(_){}
+ if(!fly){landed();return}const a=app.getBoundingClientRect(),r=T[d.s].firstChild.getBoundingClientRect();dr.style.transition='transform .28s cubic-bezier(.2,1,.3,1)';dr.style.transformOrigin='0 0';dr.style.transform='translate('+(r.left-a.left)+'px,'+(r.top-a.top)+'px) scale('+r.width/d.w+')';backT=setTimeout(landed,280)}
+/* On touch the piece floats above the finger. Near the bottom edge it comes closer, so the last row stays in reach. */
+function follow(e){const d=D,y=e.clientY,room_=Math.max(0,d.a.bottom-y),l=d.touch?LIFT*Math.min(1,room_/(1.6*LIFT)):0,left=d.touch?e.clientX-d.w/2:e.clientX-d.fx*d.w,top=d.touch?y-l-d.h:y-d.fy*d.h;
+ dr.style.transform='translate('+(left-d.a.left)+'px,'+(top-d.a.top)+'px)';d.left=left;d.top=top;d.at=snap(d.p,(left-d.b.left)/d.u,(top-d.b.top)/d.u);if(d.at)aim(d.p,...d.at);else aim()}
+/* the nearest place with room, less than a square away */
+function snap(p,x,y){let o=null,m=.78;for(const i of[Math.floor(x),Math.floor(x)+1])for(const j of[Math.floor(y),Math.floor(y)+1]){const k=Math.hypot(x-i,y-j);if(k<m&&TS.fits(S.G.b,p,i,j)){m=k;o=[i,j]}}return o}
+tray.addEventListener('pointerdown',e=>{const b=e.target.closest('.slot');if(!b||D||e.button||sheetOpen()||!open())return;const s=+b.dataset.s,p=S.G.t[s];if(p<0)return;e.preventDefault();landed();calm();unpick();
+ if(document.activeElement)document.activeElement.blur();const c=cells.getBoundingClientRect(),a=app.getBoundingClientRect(),r=b.firstChild.getBoundingClientRect(),q=TS.PIECES[p],u=c.width/8,k=(v,lo,n)=>Math.max(0,Math.min(1,(v-lo)/n));
+ D={id:e.pointerId,s,p,u,a,b:c,w:q.w*u,h:q.h*u,touch:e.pointerType!='mouse',fx:k(e.clientX,r.left,r.width),fy:k(e.clientY,r.top,r.height),at:null};
+ dr.style.setProperty('--u',u+'px');dr.innerHTML=piece(p);dr.hidden=false;dr.style.transition='';dr.style.transformOrigin='0 0';b.classList.add('held');b.classList.remove('in');app.classList.add('drag');try{app.setPointerCapture(e.pointerId)}catch(_){}
+ follow(e);const f=dr.firstChild;f.style.transformOrigin='0 0';f.style.setProperty('--from','translate('+(r.left-D.left)+'px,'+(r.top-D.top)+'px) scale('+r.width/D.w+')');hap(6)});
+app.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;if(sheetOpen()||(!D.touch&&!e.buttons))return drop(true);follow(e)});
+app.addEventListener('pointerup',e=>{if(!D||e.pointerId!==D.id)return;follow(e);const d=D;if(!d.at||sheetOpen())return drop(true);drop();place(d.s,...d.at)});
+for(const n of['pointercancel','lostpointercapture'])app.addEventListener(n,e=>{if(D&&e.pointerId===D.id)drop(true)});
+app.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('visibilitychange',()=>{if(document.hidden)drop()});
+/* ---------- keyboard: a ringed cursor in the shape of the piece ---------- */
+let sel=-1,kx=0,ky=0;
+function unpick(){if(sel<0)return;sel=-1;cu.hidden=true;aim();room()}
+function cursor(){const p=S.G.t[sel],q=TS.PIECES[p];kx=Math.max(0,Math.min(8-q.w,kx));ky=Math.max(0,Math.min(8-q.h,ky));const l=TS.preview(S.G.b,p,kx,ky);
+ cu.style.cssText='--w:'+q.w+';--h:'+q.h+';--kx:'+kx+';--ky:'+ky;if(cu.dataset.p!=p){cu.dataset.p=p;cu.innerHTML=piece(p).replace(/^<div[^>]*>|<\/div>$/g,'')}cu.classList.toggle('bad',!l);cu.classList.remove('shake');cu.hidden=false;if(l)aim(p,kx,ky);else aim();room();
+ say('Piece '+(sel+1)+', row '+(ky+1)+', column '+(kx+1)+(l?l.n?', clears '+l.n:'':', no room'))}
+/* chooses a piece; near = also go to the closest place with room */
+function choose(s,near){const p=S.G.t[s];if(!(p>=0)||!open())return;landed();sel=s;if(near){const q=TS.PIECES[p];let m=99;for(let y=0;y<=8-q.h;y++)for(let x=0;x<=8-q.w;x++){const k=Math.hypot(x+q.w/2-4,y+q.h/2-4);if(k<m&&TS.fits(S.G.b,p,x,y)){m=k;kx=x;ky=y}}}cursor()}
+const nextSlot=(s,d)=>{for(let i=1;i<4;i++){const k=(s+d*i+9)%3;if(S.G.t[k]>=0)return k}return-1};
+const first=()=>{const k=[0,1,2].filter(i=>S.G.t[i]>=0);return k.find(i=>TS.canPlace(S.G.b,S.G.t[i]))??k[0]};
+function press(){if(!open())return;if(sel<0)return choose(first(),true);const s=sel;if(!TS.fits(S.G.b,S.G.t[s],kx,ky)){cu.classList.remove('shake');void cu.offsetWidth;cu.classList.add('shake');say('No room here');return}
+ sel=-1;cu.hidden=true;place(s,kx,ky);if(open()){const n=nextSlot(s,1);choose(S.G.t.every(v=>v>=0)?0:n)}}
+tray.addEventListener('click',e=>{const b=e.target.closest('.slot');if(!b||e.detail||D)return;const s=+b.dataset.s;if(S.G.t[s]>=0&&sel!==s)choose(s,sel<0);else press()});
+document.addEventListener('click',e=>{if(e.detail&&document.activeElement&&!sheetOpen())document.activeElement.blur()});
+const ARROW={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],a:[-1,0],d:[1,0],w:[0,-1],s:[0,1]};
+addEventListener('keydown',e=>{if(sheetOpen()||D||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.length==1?e.key.toLowerCase():e.key,a=ARROW[k],btn=e.target.closest&&e.target.closest('button');
+ if(a){e.preventDefault();if(!open())return;if(sel<0)return choose(first(),true);kx+=a[0];ky+=a[1];cursor()}
+ else if((k==' '||k=='Enter')&&!btn){e.preventDefault();if(e.repeat)return;if(open())press();else renew()}
+ else if(e.repeat)return;else if(k=='1'||k=='2'||k=='3')choose(k-1,sel<0);else if((k=='q'||k=='e')&&open())sel<0?choose(first(),true):choose(nextSlot(sel,k=='q'?-1:1));else if(k=='n')renew()});
+window.__suspend=()=>{drop();calm();if(!shown){clearTimeout(endT);shown=true;state()}};
+new ResizeObserver(()=>{if(D)drop()}).observe($('stage'));
+paint();if(!S.G)start();else{if(S.G.over)settle();draw()}
+scoreShown=S.G.score;kit.ready();
+</script>
+</body>
+</html>

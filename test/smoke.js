@@ -12,7 +12,7 @@ async function open(b, w, h, touch) {
 const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
 const LAPTOP = [1280, 620]; // short window, only the games are checked
 // Inside a running game: full width on tablet and desktop, a phone-width column otherwise; buttons and text on screen and not on top of each other; the menu opens and closes.
-const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'] };
+const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'], tessel: ['.top', '#info', '#bd', '#panel'] };
 // waits until nothing with an end is still moving (endless idle animations don't count)
 const still = f => f.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { polling: 100, timeout: 15000 });
 async function fits(p, id, w, h) {
@@ -220,6 +220,56 @@ async function sweep(b, part) {
   }
   await p.context().close();
 }
+// Tessel in the browser: dragging by finger and mouse, broken off drags, reloads, keys, paying once.
+const TS = require('../src/games/tessel.engine.js');
+async function tessel(b, part) {
+  const touch = part === 0, p = await open(b, 412, 892, touch), S = `JSON.parse(localStorage.getItem('tessel-1'))`, G = () => p.evaluate(S + '.G'), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const enter = async () => { await p.evaluate(`openGame('tessel')`); await p.waitForFunction('loaded.tessel && !deckBusy'); return p.frames().at(-1); }, back = async () => { await p.reload(); await p.waitForTimeout(500); return enter(); }, leave = async () => { await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy'); };
+  const set = (f, g) => f.evaluate(g => { S.G = { ...TS.create(1), ...g }; save(); draw(); }, g), money = () => p.evaluate(`[${S}.coins, ${S}.xp, ${S}.st.games]`);
+  // what is on screen: colours on the board and the squares of each tray piece that can be seen
+  const seen = f => f.evaluate(() => [C.map(e => e.classList.contains('on') && !e.classList.contains('gh') ? +e.style.getPropertyValue('--c').slice(7, 8) : 0), T.map(e => e.classList.contains('held') ? -1 : e.querySelectorAll('.st').length), dr.hidden]), want = g => [g.b, g.t.map(v => v < 0 ? 0 : TS.PIECES[v].cells.length), true];
+  const spot = g => { for (let s = 0; s < 3; s++) if (g.t[s] >= 0) for (let i = 63; i >= 0; i--) if (TS.fits(g.b, g.t[s], i % 8, i >> 3)) return [s, i % 8, i >> 3]; };
+  // from the middle of the tray piece to where it lies over column x, row y
+  const way = (f, s, x, y) => f.evaluate(([s, x, y, touch]) => { const r = T[s].firstChild.getBoundingClientRect(), c = cells.getBoundingClientRect(), u = c.width / 8, q = TS.PIECES[S.G.t[s]], X = c.left + (x + q.w / 2) * u; let Y = c.top + (y + q.h / 2) * u;
+    if (touch) { const low = c.top + (y + q.h) * u - 4, end = app.getBoundingClientRect().bottom; Y = low; while (Y < end - 2 && Y - LIFT * Math.min(1, (end - Y) / (1.6 * LIFT)) < low) Y++; } return [[r.left + r.width / 2, r.top + r.height / 2], [X, Y]]; }, [s, x, y, touch]);
+  let f = await enter(), g = await G(); const cdp = await p.context().newCDPSession(p), finger = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const dot = 0, bar = TS.PIECES.findIndex(q => q.w === 3 && q.h === 1), big = TS.PIECES.length - 1, chess = [...Array(64)].map((_, i) => (i >> 3) % 2 === i % 2 ? 0 : 1);
+  if (part === 0) {
+    const pull = async (s, x, y) => { const [a, z] = await way(f, s, x, y); await finger('touchStart', a); for (let i = 1; i < 7; i++) await finger('touchMove', [a[0] + (z[0] - a[0]) * i / 6, a[1] + (z[1] - a[1]) * i / 6]); await f.waitForFunction(([x, y]) => D && D.at && D.at[0] === x && D.at[1] === y, [x, y], { timeout: 10000 }); return z; };
+    let [s, x, y] = spot(g), z = await pull(s, x, y); await p.waitForTimeout(250);
+    const lift = await f.evaluate(() => [dr.firstChild.getBoundingClientRect().bottom, document.querySelectorAll('#cells .gh').length, document.scrollingElement.scrollTop]);
+    check(lift[0] < z[1] - 20 && lift[1] === TS.PIECES[g.t[s]].cells.length && lift[2] === 0 && eq(await G(), g), 'tessel piece floats above the finger with a ghost under it'); await finger('touchEnd');
+    g = TS.play(g, s, x, y).g; check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel drop places the piece');
+    // nothing is lost when a drag ends badly
+    [s, x, y] = spot(g); const [a] = await way(f, s, 0, 0); await finger('touchStart', a); await finger('touchMove', [a[0], a[1] - 25]); await finger('touchEnd'); await p.waitForTimeout(450); check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel piece goes back when dropped off the board');
+    await pull(s, x, y); await finger('touchCancel'); await p.waitForTimeout(450); check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel piece goes back when the touch is cancelled');
+    z = await pull(s, x, y); const o = g.t.findIndex((v, i) => v >= 0 && i !== s), [c] = await way(f, o, 0, 0); await finger('touchStart', z, c); await finger('touchMove', z, [c[0], c[1] - 200]); const one = await f.evaluate('D && D.s'); await leave(); await finger('touchCancel');
+    check(one === s && eq(await G(), g), 'tessel one drag at a time, leaving puts the piece back'); await enter(); check(eq(await seen(f), want(g)), 'tessel comes back the same');
+    f = await back(); check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel resumes after a reload');
+    for (let i = 0; i < 4; i++) { [s, x, y] = spot(g); await pull(s, x, y); await finger('touchEnd'); g = TS.play(g, s, x, y).g; } check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel deals the same pieces after a reload');
+    // a row and a column at once
+    const cross = [...Array(64)].map((_, i) => i !== 28 && (i >> 3 === 3 || i % 8 === 4) ? 2 : 0); await set(f, { b: cross, t: [dot, bar, bar] }); g = await G(); await pull(0, 4, 3); const hit = await f.evaluate(`[...document.querySelectorAll('#cells .hit')].map(e => C.indexOf(e)).join()`); await finger('touchEnd');
+    check(hit === cross.map((v, i) => v || i === 28 ? i : -1).filter(i => i >= 0).join(), 'tessel shows the lines a drop would clear'); g = TS.play(g, 0, 4, 3).g; check(g.ln === 2 && eq(await G(), g) && eq(await seen(f), want(g)), 'tessel clears row and column together');
+    await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(500); await set(f, { t: [bar, bar, big] }); g = await G(); await pull(2, 5, 5); await finger('touchEnd'); check(eq(await G(), TS.play(g, 2, 5, 5).g), 'tessel bottom corner is in reach beside the tray');
+  } else {
+    // keys only, no click first
+    await p.keyboard.press('ArrowRight'); const at = await f.evaluate(`[sel, kx, ky, cu.hidden, document.querySelectorAll('#cells .gh').length]`); check(at[0] === 0 && !at[3] && at[4] === TS.PIECES[g.t[0]].cells.length, 'tessel keyboard cursor shows');
+    let [sl, x, y] = at, q = TS.PIECES[g.t[0]]; for (const [k, dx, dy] of [['Left', -1, 0], ['Down', 0, 1], ['Down', 0, 1], ['Left', -1, 0], ['Up', 0, -1]]) { await p.keyboard.press('Arrow' + k); x = Math.max(0, Math.min(8 - q.w, x + dx)); y = Math.max(0, Math.min(8 - q.h, y + dy)); }
+    await p.keyboard.press('Space'); g = TS.play(g, sl, x, y).g; check(eq(await G(), g) && await f.evaluate('sel') === 1, 'tessel keyboard places and takes the next piece'); const same = await f.evaluate('[kx, ky]');
+    if (!TS.fits(g.b, g.t[1], ...same)) { await p.keyboard.press('Space'); check(eq(await G(), g) && await f.evaluate(`cu.classList.contains('bad')`), 'tessel refuses a blocked place'); } else check(true, 'tessel refuses a blocked place');
+    await p.keyboard.press('3'); check(await f.evaluate('sel') === 2, 'tessel number keys choose a piece'); f = await back(); check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel resumes after playing with keys');
+    // mouse: the piece stays where it was taken
+    const [s, mx, my] = spot(g), [a, z] = await way(f, s, mx, my); await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(...z, { steps: 6 }); await p.mouse.up(); g = TS.play(g, s, mx, my).g; check(eq(await G(), g) && eq(await seen(f), want(g)), 'tessel mouse drag');
+    // dropping an early game pays nothing, a finished one pays once
+    const start = await money(); await p.keyboard.press('n'); check((await G()).n === g.n, 'tessel asks before a new game'); await p.keyboard.press('n'); check((await G()).n === 0 && eq(await money(), start), 'tessel early restart pays nothing');
+    await set(f, { b: chess, t: [dot, bar, big], score: 3000, n: 120, ln: 60, top: 7 }); await p.keyboard.press('Space'); await p.keyboard.press('Space'); const over = await G(), r = TS.reward(over), after = await money(); check(over.over === 1 && over.paid === 1 && r.xp > 0 && eq(after, [start[0] + r.coins, start[1] + r.xp, start[2] + 1]), 'tessel ends when nothing fits and pays');
+    f = await back(); f = await back(); await p.waitForTimeout(300); check(eq(await money(), after) && eq(await G(), over) && await f.evaluate(`!$('msg').hidden && $('msg').textContent.includes('60 lines')`), 'tessel pays once, also after reloads');
+    await p.waitForFunction('P.games.tessel && P.games.tessel.top === 7'); const lb = await p.evaluate(`push().then(() => fetchLB('tessel'))`), me = lb.rows.find(r => r.me); check(me && me.best === 3001 && me.top === 7 && me.streak === 1 && await p.evaluate(r => lbSub('tessel', r).includes('best 3,001 · combo 7'), me), 'tessel leaderboard has streak, best score and combo');
+    await p.keyboard.press('Enter'); check((await G()).n === 0 && !(await G()).over, 'tessel new game');
+    await f.click('#menu'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(400); check(await p.evaluate('active') === 'tessel' && await f.evaluate('!sheetOpen()'), 'tessel Escape closes the menu first');
+  }
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -230,7 +280,7 @@ async function sweep(b, part) {
     // node test/smoke.js twofold: only the groups with that in their name
     const only = process.argv[2] || '', sz = (n, f, list) => list.map(s => [n + ' ' + s.join('x'), () => f(b, ...s)]), jobs = [
       ...sz('games', games, SIZES.concat([LAPTOP])), ...sz('home', home, SIZES), ['unload', () => unload(b)], ['safe-top', () => safeTop(b, 412, 892)],
-      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
+      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...[0, 1].map(i => ['tessel ' + i, () => tessel(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
     if (!jobs.length) throw Error('no test group called ' + only);
     await Promise.all(jobs.map(([n, f]) => f().catch(e => { fail++; console.log(n + ' stopped: ' + e.message.split('\n')[0] + ' FAILED'); })));
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
