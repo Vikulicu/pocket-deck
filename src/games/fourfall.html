@@ -37,21 +37,31 @@
 #zset{flex-direction:column;gap:9px}#zset>small{font-size:14px;color:var(--mut)}
 .lvs{display:flex;background:#ffffff12;border-radius:26px;padding:4px}.lvs button{width:80px;padding:10px 0;border-radius:22px;font-size:16px;color:#b9bbc0;transition:background .25s,color .25s}.lvs small{display:block;font-size:13px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}.lvs .on{background:#ffffff24;color:#fff}
 #new{width:78px}
+#zset .wr{display:flex;align-items:center;gap:14px;height:32px;font-size:14px;color:var(--mut)}#zset .wr button{color:#fff;background:#ffffff1f;border-radius:16px;padding:7px 14px}
+/* online: reactions above, what you can do below; the friend's name gets the space "You" does not need */
+#info:has(.net){grid-template-columns:auto minmax(0,1fr);column-gap:10px}.side.net{gap:8px}
+#znet{flex-direction:column;gap:9px}.em,.ac2{display:flex;gap:6px;justify-content:center}.em button{width:44px;height:40px;border-radius:20px;background:#ffffff12;font-size:21px;line-height:1;transition:transform .15s}.em button:active{transform:scale(.86)}.em.wait{opacity:.4}
+.ac2{gap:10px;min-height:44px}.ac2 button{background:#2c2c30;border-radius:24px;padding:11px 22px;font-size:16px;white-space:nowrap}.ac2 .hi{background:#e8e8e8;color:#111}.ac2 .hi.set{background:#2c2c30;color:var(--mint)}
+.side span{overflow:hidden}.side u{display:block;overflow:hidden;text-overflow:ellipsis}.side{position:relative}.side .pav,.side .pb-av,.side .ic{width:38px;height:38px;flex:none}.side.off .pb-av{opacity:.35}
+.tag{font-size:11px;letter-spacing:.06em;padding:2px 6px;border-radius:7px;background:#4a4a52;color:#e6e6ea}
+.rx{position:absolute;top:2px;left:26px;font-size:34px;line-height:1;z-index:4;pointer-events:none;animation:rx 2.4s var(--ease) forwards}#s2 .rx{left:auto;right:26px}@keyframes rx{0%{transform:scale(.2) translateY(20px);opacity:0}18%{transform:scale(1.25);opacity:1}30%,75%{transform:none;opacity:1}100%{transform:translateY(-16px);opacity:0}}
+#say{overflow:hidden;text-overflow:ellipsis}
 #zend{flex-direction:column;gap:11px}#zend .cnt{line-height:25px}
 .sw{display:flex;gap:6px}.sw .d{position:relative;left:0;bottom:0;--s:44px}
-@container (max-height:700px){#app{--ph:112px;--ih:94px}.side b{font-size:26px}.side .d{width:34px;height:34px}#info{grid-template-rows:1fr 36px}#say{font-size:24px;line-height:32px}#zend{gap:7px}#zend .pill{padding:12px 28px}#zend .rew{font-size:18px}#zset{gap:6px}.lvs button{padding:8px 0}}
+@container (max-height:700px){#app{--ph:112px;--ih:94px}.side b{font-size:26px}.side .d{width:34px;height:34px}#info{grid-template-rows:1fr 36px}#say{font-size:24px;line-height:32px}#zend{gap:7px}#zend .pill{padding:12px 28px}#zend .rew{font-size:18px}#zset{gap:6px}.lvs button{padding:8px 0}#znet{gap:5px}.em button{height:36px}.ac2{min-height:40px}.ac2 button{padding:9px 20px}}
 @media (min-width:700px) and (min-height:600px){
 #app{--ih:136px;--ph:150px;--u:min(calc(88cqw/7),calc((100cqh - 72px - var(--ih) - var(--ph) - 20px)/7))}
-#info{width:min(100%,680px);margin:0 auto}#say{font-size:34px;line-height:40px}.side{gap:16px}.side .d{width:50px;height:50px}.side b{font-size:38px}.side span{font-size:17px}.lvs button{width:112px}#new{width:86px}}
+#info{width:min(100%,680px);margin:0 auto}#say{font-size:34px;line-height:40px}.side{gap:16px}.side .d,.side .pb-av,.side .ic{width:50px;height:50px}.side b{font-size:38px}.em button{width:52px;height:44px;font-size:24px}.side span{font-size:17px}.lvs button{width:112px}#new{width:86px}}
 /* landscape: the players sit left and right of the board, the turn left of the buttons, so the board gets the height */
 @media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
 #app{--ph:112px;--u:min(calc((100cqw - 400px)/7),calc((100cqh - 72px - var(--ph) - 14px)/7));display:grid;grid-template:72px 1fr var(--ph)/1fr auto 1fr}
 .top{grid-column:1/-1;padding-top:14px}#info{display:contents}#stage{grid-area:2/1/3/-1}
 .side,#s2{flex-direction:column;text-align:center;align-self:center;z-index:1;pointer-events:none;gap:14px;max-width:150px}.side .d{width:84px;height:84px;--u:98px}.side b{font-size:54px;margin-top:4px}
 #s1,#s2{grid-area:2/1/3/-1;justify-self:center;translate:calc(var(--u)*-1.75 - 25cqw)}#s2{translate:calc(var(--u)*1.75 + 25cqw)}
+#zset{gap:5px}.lvs button{padding:5px 0}#zset .wr{height:30px}#zset .wr button{padding:6px 14px}
 #panel{grid-area:3/1/4/-1;height:auto}#ctl{position:static;height:auto;grid-area:3/2;z-index:1;padding-top:8px}
 #say{grid-area:3/1;align-self:center;justify-self:end;z-index:1;margin-right:clamp(16px,4cqw,70px);padding-top:8px;font-size:28px}
-#zend{flex-direction:row;gap:26px}}
+#zend,#znet{flex-direction:row;gap:26px}.side .pb-av,.side .ic{width:60px;height:60px}.side.net .d{width:44px;height:44px;--u:51px}.side.net{gap:10px}.rx,#s2 .rx{left:50%;right:auto;margin-left:-20px;top:-34px;font-size:44px}}
 </style>
 </head>
 <body>
@@ -65,7 +75,8 @@
  <div id="stage"><div id="bd" role="group" aria-label="Board"></div><div id="live" aria-live="polite"></div></div>
  <div id="panel"></div>
  <div id="ctl">
-  <div class="zone off" id="zset"><div class="lvs"></div><small></small></div>
+  <div class="zone off" id="zset"><div class="lvs"></div><div class="wr"><span></span><button data-fr hidden></button></div></div>
+  <div class="zone off" id="znet"><div class="em" role="group" aria-label="Reactions"></div><div class="ac2"></div></div>
   <div class="zone off" id="zplay"><button class="ab" id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button></div>
   <div class="zone off" id="zend"></div>
  </div>
@@ -80,14 +91,16 @@ const GAME='fourfall',KEY='fourfall-1';
 const SETS=[['Orchid',0,'#ee7fdc','#f3e6cf'],['Glacier',1500,'#58c8ee','#eef2f7'],['Thicket',1500,'#b9e05f','#8b74f0'],['Sherbet',4000,'#ff8f6b','#8ae6d3'],['Rosewood',4000,'#e2557f','#f2c8a4'],['Onyx',9000,'#f4f4f6','#70737f']];
 /* mode: 0 to 2 the bot's level, 3 two players. next: who starts the next game against a bot, and with two players.
    two: games won by player 1 and 2. day: XP already paid today. G.g is the position, G.seed all the luck the bot gets. */
-const DEF=()=>({mode:0,set:0,own:[0],next:[1,1],two:[0,0],day:{d:'',xp:0},st:{won:[0,0,0],lost:[0,0,0],drawn:[0,0,0]},G:null});
-const PAY=FourfallPay,LV=FB.LEVELS.map(l=>l.name),COLS=FR.W,duo=()=>S.G.mode==3;
+const DEF=()=>({mode:0,set:0,own:[0],next:[1,1],two:[0,0],day:{d:'',xp:0},on:{won:0,lost:0,drawn:0,ids:[],day:{d:'',xp:0}},st:{won:[0,0,0],lost:[0,0,0],drawn:[0,0,0]},G:null});
+/* R: the room, G2: the game played in it, from my side of the board. While it is there everything below shows it instead of S.G, which waits untouched. */
+let R=null,G2=null,netAt=0,up=true;const C=()=>G2||S.G;
+const PAY=FourfallPay,LV=FB.LEVELS.map(l=>l.name),COLS=FR.W,duo=()=>C().mode==3;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},LIMIT='Daily limit reached. More XP tomorrow.';
 const LBSUB=r=>PB.ic('flame',15)+' '+fmt(r.streak||0)+' · '+fmt(r.best)+(r.best==1?' win':' wins');
-const statRows=()=>{const s=S.st;return LV.map((n,i)=>[s.won[i]+' of '+(s.won[i]+s.lost[i]+s.drawn[i]),'Won, '+n]).concat([[PAY.CAP-PAY.left(S.day,today())+' of '+PAY.CAP,'XP today'],[fmt(S.streak),'Wins in a row'],[fmt(S.bs),'Best streak this month'],[fmt(S.bw),'Wins this month']])};
-const MENU=[['sets','customize','Discs',()=>SETS[S.set][0]],['how','hint','How to play']];
+const statRows=()=>{const s=S.st;return LV.map((n,i)=>[s.won[i]+' of '+(s.won[i]+s.lost[i]+s.drawn[i]),'Won, '+n]).concat([[S.on.won+' of '+(S.on.won+S.on.lost+S.on.drawn),'Won, friends'],[PAY.CAP-PAY.left(S.day,today())+' of '+PAY.CAP,'XP today'],[fmt(S.streak),'Wins in a row'],[fmt(S.bs),'Best streak this month'],[fmt(S.bw),'Wins this month']])};
+const MENU=[['friends','friends','Friends',()=>'Play online'],['sets','customize','Discs',()=>SETS[S.set][0]],['how','hint','How to play']];
 const SHEETS={set:['Settings',()=>row('Haptics','',seg('hap',['Off','On']))+row('Two-player score',S.two[0]+' : '+S.two[1],'<button class="sbt" data-act="two">Clear</button>')+RESET],
- how:['How to play',()=>'<div class="cd"><small>Drop a disc into one of the seven lanes. First to line up four wins: across, upright or diagonal.</small></div><div class="cd"><small>Tap a lane, or hold and slide to aim. With keys: arrows aim, Space drops, 1 to 7 drop right away, N starts a new game.</small></div><div class="cd"><small>You take turns at starting. Easy overlooks things, Hard thinks many moves ahead.</small></div><div class="cd"><small>Wins against a bot pay '+PAY.WINS.join(', ')+' XP and twice that in coins, draws a third, up to '+PAY.CAP+' XP a day. Games with two players pay nothing.</small></div><div class="cd"><small>Your streak counts wins in a row. A draw keeps it. Giving up a game counts as a loss.</small></div>'],
+ how:['How to play',()=>'<div class="cd"><small>Drop a disc into one of the seven lanes. First to line up four wins: across, upright or diagonal.</small></div><div class="cd"><small>Tap a lane, or hold and slide to aim. With keys: arrows aim, Space drops, 1 to 7 drop right away, N starts a new game.</small></div><div class="cd"><small>You take turns at starting. Easy overlooks things, Hard thinks many moves ahead.</small></div><div class="cd"><small>Wins against a bot pay '+PAY.WINS.join(', ')+' XP and twice that in coins, draws a third, up to '+PAY.CAP+' XP a day. Games with two players pay nothing.</small></div><div class="cd"><small>Online with a friend: a win pays 20 XP, a draw 10, a loss 5, up to '+PAY.CAPF+' XP a day and no coins. They have their own count and leave your streak alone. If your friend is away for a minute, or takes two for a move, you can claim the win.</small></div><div class="cd"><small>Your streak counts wins in a row. A draw keeps it. Giving up a game counts as a loss.</small></div>'],
  sets:['Discs',()=>'<div class="pg">'+SETS.map((p,i)=>'<button class="pk'+(S.set==i?' on':'')+'" data-act="discs" data-i="'+i+'"><span class="sw" style="--k1:'+p[2]+';--k2:'+p[3]+'"><i class="d p1"></i><i class="d p2"></i></span>'+p[0]+'<small>'+(S.own.includes(i)?S.set==i?'In use':'Owned':PB.ic('coin',15)+fmt(p[1]))+'</small></button>').join('')+'</div>']};
 ACT.discs=b=>{const i=+b.dataset.i,p=SETS[i];if(!S.own.includes(i)){if(S.coins<p[1])return toast('You need '+fmt(p[1]-S.coins)+' more coins');if(!b.dataset.s){b.dataset.s=1;b.querySelector('small').textContent='Tap again to buy';return}S.coins-=p[1];S.own.push(i);hud()}S.set=i;save();look();go('sets')};
 ACT.two=()=>{S.two=[0,0];save();state();go('set')};
@@ -99,29 +112,30 @@ for(let c=0;c<COLS;c++){const l=document.createElement('button');l.className='ln
 next.id='next';ghost.id='ghost';ghost.className='d';next.className='d p1 off';bd.append(ghost,next);
 const look=()=>{const p=SETS[S.set],r=document.documentElement.style;r.setProperty('--k1',p[2]);r.setProperty('--k2',p[3])};
 function put(i,p){const e=document.createElement('i');e.className='d p'+p;e.dataset.i=i;e.style.setProperty('--c',i%COLS);e.style.setProperty('--r',i/COLS|0);bd.insertBefore(e,ghost);return e}
-function draw(){bd.querySelectorAll('.d[data-i]').forEach(e=>e.remove());S.G.g.b.forEach((p,i)=>{if(p)put(i,p)});mark();state()}
+function draw(){bd.querySelectorAll('.d[data-i]').forEach(e=>e.remove());C().g.b.forEach((p,i)=>{if(p)put(i,p)});mark();state()}
 /* the winning line stands out, everything else steps back */
-function mark(){const l=S.G.g.l;bd.classList.toggle('win',l.length>0);l.forEach((i,k)=>{const e=bd.querySelector('[data-i="'+i+'"]');e.style.setProperty('--i',k);e.classList.add('hit')})}
+function mark(){const l=C().g.l;bd.classList.toggle('win',l.length>0);l.forEach((i,k)=>{const e=bd.querySelector('[data-i="'+i+'"]');e.style.setProperty('--i',k);e.classList.add('hit')})}
 /* falls faster and faster, bounces twice, a little */
 const CALM=matchMedia('(prefers-reduced-motion:reduce)');
 function fall(e,i){const n=FR.H-(i/COLS|0),t=145*Math.sqrt(n),h=.05*n,a=t*.42,b=t*.2,all=t+a+b,y=v=>({transform:'translateY(calc(var(--u)*'+-v+'))'}),down='cubic-bezier(.33,0,.67,.33)',up='cubic-bezier(.33,.67,.67,1)';if(CALM.matches)return 60;
  e.animate([{...y(n),easing:down,offset:0},{...y(0),easing:up,offset:t/all},{...y(h),easing:down,offset:(t+a/2)/all},{...y(0),easing:up,offset:(t+a)/all},{...y(h*.25),easing:down,offset:(t+a+b/2)/all},{...y(0),offset:1}],{duration:all});return t}
 /* everything around the discs follows from S.G and from whether a disc is still in the air */
-const who=p=>duo()?'Player '+p:p==1?'You':LV[S.G.mode];
+const pal=()=>R.seats[1-R.me]||{gone:1,name:'Your friend'},palName=()=>pal().bot?LV[pal().bot-1]:pal().name;
+const who=p=>G2?p==1?'You':palName():duo()?'Player '+p:p==1?'You':LV[S.G.mode];
 const begun=()=>S.G.g.b.includes(1)||(duo()&&S.G.g.m.length>0);
-function state(){const G=S.G,g=G.g,over=g.w&&!air,z=over?'zend':begun()?'zplay':'zset';for(const k of['zset','zplay','zend'])$(k).classList.toggle('off',k!==z);
+function state(){if(G2)return netState();const G=S.G,g=G.g,over=g.w&&!air,z=over?'zend':begun()?'zplay':'zset';for(const k of['zset','zplay','zend','znet'])$(k).classList.toggle('off',k!==z);faces(false);
  const pts=duo()?S.two:[S.st.won[G.mode],S.st.lost[G.mode]];
  [1,2].forEach(p=>{const e=$('s'+p),up=air&&g.w&&g.w==p&&G.paid?1:0;e.classList.toggle('on',g.w?g.w==p||g.w==3:g.t==p);e.querySelector('b').textContent=pts[p-1]-up;e.querySelector('u').textContent=who(p)});
  $('say').textContent=over?g.w==3?'A draw':duo()||g.w==2?who(g.w)+' wins':'You win':g.w?'\u00a0':duo()?who(g.t)+'’s turn':g.t==1?'Your turn':'Thinking…';
  if(z=='zset'){$('zset').firstChild.innerHTML=LV.map((n,i)=>[n,'+'+PAY.WINS[i]+' XP']).concat([['2 players','No XP']]).map((x,i)=>'<button data-m="'+i+'" class="'+(G.mode==i?'on':'')+'" aria-pressed="'+(G.mode==i)+'">'+x[0]+'<small>'+x[1]+'</small></button>').join('');
-  $('zset').lastChild.textContent=!duo()&&!PAY.left(S.day,today())?LIMIT:(S.next[duo()?1:0]==1&&!duo()?'You start':who(S.next[duo()?1:0])+' starts')}
+  const fr=$('zset').querySelector('[data-fr]');fr.hidden=!PB.embedded;fr.textContent=R?'Room '+R.code:'Play with friends';$('zset').querySelector('.wr span').textContent=!duo()&&!PAY.left(S.day,today())?LIMIT:(S.next[duo()?1:0]==1&&!duo()?'You start':who(S.next[duo()?1:0])+' starts')}
  if(over)$('zend').innerHTML=(G.xp?'<div class="rew"><span>'+PB.ic('coin',22)+fmt(G.xp*2)+'</span><span class="xp">'+PB.ic('xp',22)+fmt(G.xp)+'</span></div>':duo()?'':PAY.reward(g,G.mode,1)?'<div class="cnt">'+LIMIT+'</div>':'')+'<button class="pill" data-new>New game</button>';
  point()}
 /* the next disc hovers over the aimed lane, with a ring where it would land. It waits, dimmed, while it is not your turn. */
-function point(){const g=S.G.g,mine=turn(),show=aim>=0&&!g.w,i=show?FR.land(g,aim):-1;next.className='d p'+(duo()?g.t:1)+(show?mine?'':' dim':' off')+(keys?' key':'');if(show){next.style.setProperty('--c',aim);ghost.style.setProperty('--c',aim)}
+function point(){const g=C().g,mine=turn(),show=aim>=0&&!g.w,i=show?FR.land(g,aim):-1;next.className='d p'+(duo()?g.t:1)+(show?mine?'':' dim':' off')+(keys?' key':'');if(show){next.style.setProperty('--c',aim);ghost.style.setProperty('--c',aim)}
  ghost.hidden=!(mine&&i>=0);if(i>=0)ghost.style.setProperty('--r',i/COLS|0);lanes.forEach((l,c)=>{l.classList.toggle('at',show&&c==aim);const n=g.m.filter(x=>x==c).length;l.setAttribute('aria-label','Lane '+(c+1)+', '+(n==FR.H?'full':n+' of '+FR.H))})}
 /* ---------- playing ---------- */
-let air=false,landT=0,sayT=0;const turn=()=>!S.G.g.w&&!air&&(duo()||S.G.g.t==1);
+let air=false,landT=0,sayT=0;const turn=()=>!C().g.w&&!air&&(duo()||C().g.t==1)&&(!G2||(up&&R.phase=='play'));
 const tell=t=>{$('live').textContent=t};
 /* Counts and pays a finished game. The position, the coins and the "paid" mark go into the same save. */
 function settle(){const G=S.G,g=G.g;if(!g.w||G.paid)return;kit.roll();let xp=0;
@@ -134,13 +148,13 @@ function move(c){const g=FR.drop(S.G.g,c);if(!g)return false;const l=lv(),p=S.G.
  landT=setTimeout(()=>{air=false;hap(8);tell(who(p)+': lane '+(c+1)+(g.w?'. '+(g.w==3?'A draw':who(g.w)+(who(g.w)=='You'?' win':' wins')):''));if(g.w){mark();hud();if(lv()>l)toast('Level '+lv());else if(S.G.xp&&!PAY.left(S.day,today()))toast(LIMIT);if(g.l.length&&(duo()||g.w==1)){hap([20,40,20]);confetti($('stage'),[SETS[S.set][2],SETS[S.set][3],'#6ee7b7','#fff'])}else if(g.w==2)hap([60,30,90])}state()},t+70);
  think();return true}
 const hush=()=>{clearTimeout(sayT)};
-function drop(c){if(!turn()||sheetOpen())return;if(!move(c)){const l=lanes[c];if(!l)return;l.classList.remove('no');void l.offsetWidth;l.classList.add('no');hap([15,40,15]);hush();$('say').textContent='That lane is full';tell('Lane '+(c+1)+' is full');sayT=setTimeout(state,1300)}}
+function drop(c){if(!turn()||sheetOpen())return;if(!(G2?netDrop(c):move(c))){const l=lanes[c];if(!l)return;l.classList.remove('no');void l.offsetWidth;l.classList.add('no');hap([15,40,15]);hush();$('say').textContent='That lane is full';tell('Lane '+(c+1)+' is full');sayT=setTimeout(state,1300)}}
 /* ---------- the bot: one worker, reused. Every question has a number, so an answer to an old position is dropped. ---------- */
 let worker=null,noWorker=false,ask=0,asked=false,readyAt=0,dogT=0,answerT=0,away=false;
 const WORK=()=>{const u=URL.createObjectURL(new Blob(['const FR=('+FourfallRules+')(),FB=('+FourfallBot+')(FR);onmessage=e=>{const d=e.data,end=performance.now()+850;postMessage({n:d.n,c:FB.think(d.g,d.lv,d.seed,{go:()=>performance.now()<end}).c})}'],{type:'text/javascript'})),w=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000);return w};
 /* no worker: a short search on the page itself */
 const brief=()=>{const end=performance.now()+110;return FB.think(S.G.g,S.G.mode,S.G.seed,{go:()=>performance.now()<end}).c};
-function think(){const g=S.G.g;if(away||asked||g.w||duo()||g.t!=2)return;const n=++ask,at=performance.now()+(S.G.g.m.length?420:900);asked=true;
+function think(){if(G2)return;const g=S.G.g;if(away||asked||g.w||duo()||g.t!=2)return;const n=++ask,at=performance.now()+(S.G.g.m.length?420:900);asked=true;
  const done=c=>{if(n!==ask)return;clearTimeout(dogT);clearTimeout(answerT);answerT=setTimeout(()=>{if(n!==ask)return;asked=false;ask++;move(c)},Math.max(0,Math.max(readyAt,at)-performance.now()))},
  own=()=>{if(n!==ask)return;kill();noWorker=true;answerT=setTimeout(()=>{if(n===ask)done(brief())},Math.max(0,readyAt-performance.now()))};
  if(noWorker)return own();
@@ -148,13 +162,41 @@ function think(){const g=S.G.g;if(away||asked||g.w||duo()||g.t!=2)return;const n
 function kill(){if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null}}
 /* forget the open question and finish what is moving. A busy worker is stopped, an idle one kept. */
 function halt(all){if(all||asked)kill();ask++;asked=air=false;[landT,answerT,dogT,sayT].forEach(clearTimeout)}
+/* ---------- online: the server has the game, this shows it and says which lane I want ---------- */
+const FACES=['👍','😄','😮','😢','🔥','👏'];
+$('znet').firstChild.innerHTML=FACES.map((f,i)=>'<button data-e="'+i+'" aria-label="React '+['well done','happy','surprised','sad','fire','applause'][i]+'">'+f+'</button>').join('');
+/* avatars next to the discs while online */
+function faces(on){[1,2].forEach(p=>{const e=$('s'+p),old=e.querySelector('.fc'),k=on?p==1?'me'+PB.av():pal().bot?'bot':'p'+pal().av:'';e.classList.toggle('net',!!on);e.classList.toggle('off',!!on&&p==2&&!!(pal().away||pal().gone));if((old?old.dataset.k:'')===k)return;old&&old.remove();if(!on)return;const f=document.createElement('span');f.className='fc';f.dataset.k=k;f.style.display='contents';f.innerHTML=p==1?PB.avHtml(38):pal().bot?PB.ic('bot',38):PB.avOf(pal().av);f.querySelectorAll('.pb-av').forEach(x=>x.removeAttribute('style'));e.prepend(f)})}
+function netState(){const g=G2.g,r=R,end=r.phase=='end'&&!air,res=r.res&&(r.res.w<0?3:r.res.w==r.me?1:2),o=pal(),me=r.seats[r.me];for(const k of['zset','zplay','zend','znet'])$(k).classList.toggle('off',k!=='znet');faces(true);
+ const wait_=Math.max(0,Math.ceil((r.claim-(performance.now()-netAt))/1000)),can=r.phase=='play'&&r.claim!==null&&!wait_,late=air&&res<3?res:0;
+ [1,2].forEach(p=>{const e=$('s'+p);e.classList.toggle('on',end?res==p||res==3:g.t==p);e.querySelector('b').textContent=r.score[p==1?r.me:1-r.me]-(late==p?1:0);const u=e.querySelector('u');u.textContent=who(p);if(p==2&&o.bot)u.innerHTML='<span class="tag">BOT</span> '+esc(palName())});
+ $('say').textContent=!up?'Reconnecting…':end?r.res.why=='left'?(res==1?palName()+' left':'You left'):r.res.why=='claim'?(res==1?'You claimed the win':'You were away too long'):res==3?'A draw':res==1?'You win':palName()+' wins':g.w?'\u00a0':o.away&&g.t!=1?palName()+' is away'+(wait_?' · '+wait_+' s':''):g.t==1?'Your turn':palName()+'’s turn'+(wait_&&wait_<=30?' · '+wait_+' s':'');
+ const a=$('znet').lastChild,h=end?o.gone?'<button data-n="leave">Leave</button><button class="hi" data-n="back">Back to the room</button>':'<button data-n="leave">Leave</button><button class="hi'+(me.ready?' set':'')+'" data-n="again">'+(me.ready?'Waiting for '+esc(palName()):o.ready&&!o.bot?esc(palName())+' wants a rematch':'Rematch')+'</button>':'<button data-n="leave">Leave</button>'+(can?'<button class="hi" data-n="claim">Claim the win</button>':'');if(a._h!==h){a._h=h;a.innerHTML=h}point()}
+const netAgain=()=>{if(air||R.phase!='end')return;pal().gone?PB.net('back'):PB.net('ready',{on:R.seats[R.me].ready?0:1})};
+$('znet').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.e){const m=$('znet').firstChild;if(m.classList.contains('wait'))return;m.classList.add('wait');setTimeout(()=>m.classList.remove('wait'),1100);return PB.net('react',{e:+d.e})}
+ if(d.n=='again')netAgain();else if(d.n!='leave')PB.net(d.n);else if(R.phase=='play'&&!b._s){b._s=1;b.textContent='Give up? Tap again';setTimeout(()=>{if(b.isConnected){b._s=0;b.textContent='Leave'}},2500)}else PB.net('leave')};
+/* a disc falls: mine right away, the server's answer then only confirms it */
+function netFall(c){const g=FR.drop(G2.g,c);if(!g)return false;const p=G2.g.t,i=FR.land(G2.g,c);G2={...G2,g};air=true;const t=fall(put(i,p),i),id=G2.gid;state();hush();landT=setTimeout(()=>{air=false;hap(8);tell(who(p)+': lane '+(c+1));if(g.w){mark();if(g.w==1){hap([20,40,20]);confetti($('stage'),[SETS[S.set][2],SETS[S.set][3],'#6ee7b7','#fff'])}}if(G2&&G2.gid==id)netShow()},t+70);return true}
+function netDrop(c){const at=G2.g.m.length;if(!netFall(c))return false;G2.own=performance.now();PB.net('act',{c,at});return true}
+/* Counts a finished online game once, by its id. Bots in a room are only practice. */
+function netSettle(){const r=R;if(r.phase!='end'||pal().bot||S.on.ids.includes(r.gid))return;kit.roll();const w=r.res.w<0?3:r.res.w==r.me?1:2,o=S.on,l=lv(),p=PAY.pay(o.day,today(),PAY.friend(G2.g,w,1),PAY.CAPF);
+ S.on={...o,won:o.won+(w==1),lost:o.lost+(w==2),drawn:o.drawn+(w==3),ids:o.ids.concat(r.gid).slice(-40),day:p.day};S.xp+=p.xp;save();hud();if(lv()>l)toast('Level '+lv());else if(p.xp)toast('+'+p.xp+' XP')}
+/* brings the board to what the room says: one new disc falls, anything else is redrawn */
+function netShow(){if(!G2||air||!R||!R.g)return;const g=R.me?FR.flip(R.g):R.g,a=G2.g.m,b=g.m;
+ if(a.length+1==b.length&&a.every((c,i)=>c==b[i])&&!away)return netFall(b[b.length-1]);
+ if(a.length==b.length+1&&b.every((c,i)=>c==a[i])&&G2.own&&performance.now()-G2.own<4000)return state();
+ if(a.join()!=b.join()){G2={...G2,g};draw()}else G2={...G2,g};netSettle();state()}
+window.__net=d=>{if(d.up!==undefined)up=d.up;if(d.react){const e=$(d.react.seat==R?.me?'s1':'s2'),x=document.createElement('em');e.querySelectorAll('.rx').forEach(y=>y.remove());x.className='rx';x.style.fontStyle='normal';x.textContent=FACES[d.react.e];e.append(x);setTimeout(()=>x.remove(),2400);return}
+ R=d.room;netAt=performance.now();if(!R||R.phase=='lobby'){if(G2){G2=null;halt(1);draw();if(!away)think()}else state();return}
+ if(!G2||G2.gid!==R.gid){halt(1);calm();aim=-1;G2={g:R.me?FR.flip(R.g):R.g,mode:4,gid:R.gid};draw()}if(d.no)G2.own=0;netShow();state()};
+setInterval(()=>{if(G2&&!away&&R.phase=='play'&&!air)netShow()},1000);
 /* ---------- starting and leaving games ---------- */
-function fresh_(){halt();const two=S.mode==3;S.G={g:FR.create(S.next[two?1:0]),mode:S.mode,seed:newSeed(),paid:0,xp:0};readyAt=0;save();draw();think()}
+function fresh_(){if(G2)return;halt();const two=S.mode==3;S.G={g:FR.create(S.next[two?1:0]),mode:S.mode,seed:newSeed(),paid:0,xp:0};readyAt=0;save();draw();think()}
 let sureT=0;const calm=()=>{clearTimeout(sureT);$('new').lastChild.textContent='New'};
-function renew(){const G=S.G;if(G.g.w){if(!air)fresh_();return}if(!begun())return;const l=$('new').lastChild;if(l.textContent!='Sure?'){l.textContent='Sure?';clearTimeout(sureT);sureT=setTimeout(calm,2500);return}
+function renew(){if(G2)return netAgain();const G=S.G;if(G.g.w){if(!air)fresh_();return}if(!begun())return;const l=$('new').lastChild;if(l.textContent!='Sure?'){l.textContent='Sure?';clearTimeout(sureT);sureT=setTimeout(calm,2500);return}
  calm();kit.roll();if(!duo()){S.st.lost[G.mode]++;S.streak=0}S.next[duo()?1:0]=3-S.next[duo()?1:0];fresh_()}
 $('new').onclick=renew;$('zend').onclick=e=>{if(e.target.closest('[data-new]'))renew()};
-$('zset').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||begun()||+b.dataset.m==S.mode)return;S.mode=+b.dataset.m;hap(8);const key=!e.detail;fresh_();if(key)$('zset').querySelector('.on').focus()};
+$('zset').onclick=e=>{if(e.target.closest('[data-fr]'))return PB.friends();const b=e.target.closest('[data-m]');if(!b||begun()||+b.dataset.m==S.mode)return;S.mode=+b.dataset.m;hap(8);const key=!e.detail;fresh_();if(key)$('zset').querySelector('.on').focus()};
 /* a clicked button must not keep the Space key */
 document.addEventListener('click',e=>{if(e.detail&&document.activeElement&&!sheetOpen())document.activeElement.blur()});
 /* ---------- touch and mouse: press, slide to another lane if you like, let go to drop ---------- */
@@ -169,9 +211,9 @@ document.addEventListener('click',e=>{if(e.detail&&document.activeElement&&!shee
  bd.addEventListener('click',e=>{const l=e.target.closest('.ln');if(l&&!e.detail)drop(+l.dataset.c)});
  addEventListener('keydown',e=>{if(sheetOpen()||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key,btn=e.target.closest&&e.target.closest('button');
   if(k=='ArrowLeft'||k=='ArrowRight'){e.preventDefault();if(btn)btn.blur();to(aim<0?3:Math.max(0,Math.min(COLS-1,aim+(k=='ArrowLeft'?-1:1))),1)}
-  else if(k==' '||k=='Enter'||k=='ArrowDown'){if(btn&&k!='ArrowDown')return;e.preventDefault();if(e.repeat)return;if(S.G.g.w)renew();else if(aim<0)to(3,1);else{to(aim,1);drop(aim)}}
-  else if(e.repeat)return;else if(k>='1'&&k<=String(COLS)&&k.length==1){to(k-1,1);drop(k-1)}else if(k=='n'||k=='N')renew()})})();
-window.__suspend=()=>{calm();away=true;halt(1);draw();hud()};window.__resume=()=>{away=false;readyAt=0;state();think()};
+  else if(k==' '||k=='Enter'||k=='ArrowDown'){if(btn&&k!='ArrowDown')return;e.preventDefault();if(e.repeat)return;if(C().g.w||(G2&&R.phase=='end'))renew();else if(aim<0)to(3,1);else{to(aim,1);drop(aim)}}
+  else if(e.repeat)return;else if(k>='1'&&k<=String(COLS)&&k.length==1){to(k-1,1);drop(k-1)}else if((k=='n'||k=='N')&&!G2)renew()})})();
+window.__suspend=()=>{calm();away=true;halt(1);draw();hud()};window.__resume=()=>{away=false;readyAt=0;state();if(G2)netShow();else think()};
 addEventListener('pagehide',()=>halt(1));addEventListener('pageshow',e=>{if(e.persisted&&!away){draw();think()}});
 look();if(!S.G)fresh_();else{if(S.G.g.w&&!S.G.paid){settle();save()}draw();think()}
 kit.ready();

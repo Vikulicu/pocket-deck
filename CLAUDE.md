@@ -12,9 +12,10 @@ One mobile-first web app holding several games (Nona = sudoku, Radix = mental ma
 - `src/kit/cards.js`, `src/kit/cards.css`: Riffle's card faces and backs, built into Riffle and Patience at `/*__CARDS_JS__*/` and `/*__CARDS_CSS__*/`. Saves hold positions in these lists: only add at the end. What a player owns stays in Riffle's save; other games read it with `parent.riffleCards()` (`{fc:{on,own},bk:{on,own}}`) and never write it.
 - `src/words/`: Glyph's word lists, one word per line, with sources and licences in its README. Answers are picked by hand, guesses are made by `tools/make-words.js`. `build.js` packs them in at `/*__WORDS__*/`. The daily word follows from the answer list: changing it changes the coming days.
 - `src/games/kicker.engine.js`: Kicker rules, pots and bots as pure functions. `build.js` puts it into `kicker.html`, `test/poker.js` tests it. Any `<id>.engine.js` works the same way through `/*__ENGINE__*/`. Fourfall's bot and Patience's solver run in a worker made from that same source, which also works offline and from `file://`.
-- `build.js`: bundles all of it into `parlor.html`. **Never edit `parlor.html` by hand.**
+- `src/online.js`: rooms for playing with friends, run by the server: seats, turns, bots, claims, reconnecting. `TABLES` holds what each game needs and uses the same `<id>.engine.js` as the browser. `test/online.js` tests it over HTTP.
+- `build.js`: bundles all of it into `parlor.html`, and `src/online.js` with its engines into `online.js`. **Never edit `parlor.html` or `online.js` by hand.**
 - `tools/render-icons.js` + `tools/icon-models.js`: Three.js models rendered to `src/icons/*.webp`, embedded by `build.js` (under 700 KB in total). Use `ic(name,size)` in the shell and `PB.ic(name,size)` in games.
-- `server.js`: no dependencies. Serves `parlor.html`, stores one JSON per profile in `data/`, accounts, per-game leaderboards, month-end prizes. Port 3301.
+- `server.js`: no dependencies. Serves `parlor.html`, stores one JSON per profile in `data/`, accounts, per-game leaderboards, month-end prizes. Port 3301. Loads `online.js` if it is there; without it only online play is off.
 
 ## Commands
 - `npm install && npx playwright install chromium` once, then `npm test` (build, then `test/all.js` runs every file in `test/` in parallel: poker rules and 10,000 simulated hands; every game and the home screen with ten games at 360x640, 412x892, 768x1024, 1024x768 and 1440x810; camera inset; unloading; Kicker, Riffle and every newer game with reloads). `node test/smoke.js <name>` runs only the browser groups with that in their name, e.g. `twofold`; run `node build.js` first. `SMOKE_PORT` sets another port, so two worktrees can test at the same time.
@@ -24,9 +25,18 @@ One mobile-first web app holding several games (Nona = sudoku, Radix = mental ma
 ## Game <-> shell bridge (`window.PB`, top of every game file)
 Game to shell: `PB.hello()` (once ready), `PB.stats({xp,streak,best,season,level,coins})` (optional: `top`, Twofold's highest tile and Tessel's longest combo; `times`, best times in ms this month, up to three: Sweep per level, Patience for draw 1 and draw 3; the server passes both to the leaderboard), `PB.unlock(id)`, `PB.equip(id)`, `PB.openProfile()`, `PB.home()`, `PB.fullscreen()`, `PB.lb(cb)`, `PB.prizeDone(d)`.
 The shell also sends `{t:'safe',top,full}`: it measures the camera inset (env() is 0 inside iframes) and the bridge sets `--safe-top` on the game. Use `var(--safe-top,env(safe-area-inset-top,0px))` for anything near the top edge.
+Online: `PB.friends()` opens the lobby, `PB.net(cmd,o)` sends `act`, `claim`, `react`, `ready`, `leave` or `back`; the shell answers with `window.__net({room,up,react,no})` (`room` null = left, `up` = connected, `no` = the last wish was refused).
 Shell to game: `window.__suspend()`, `window.__resume()`, `window.__prize({month,place,coins})`, `PB.on(profile => ...)`, `window.__save()`.
 Only three games stay loaded. Before the shell unloads the least recently used one it sends `save`; `window.__save()` must write the exact state (a hand or paused run included) and return false if it could not, which keeps the game loaded.
 The shell gives the open game the keyboard. It also handles Escape: it closes the game's sheet through its `.xb` button, or the game.
+
+## Online play
+- The server decides everything, clients only say what they want. The shell owns the connection (Server-Sent Events in, POST out, `/api/online/*`), games only see the room.
+- A profile id works like a password: it is sent only by its owner, in the body of `hello`, and swapped for a session key. Others see a public id. Never put a profile id into anything sent from `src/online.js`.
+- Only accounts can play. Rooms and public ids are in `data/_online.json` and survive a restart.
+- Online results have their own count in the game's save (`on`), a small XP reward with a daily cap, no coins, and leave the streak alone. Bots in a room pay nothing and are always marked as bots.
+- The game against bots stays untouched in the save while a room is open.
+- Times can be shortened for tests with `ONLINE_AWAY`, `ONLINE_TURN`, `ONLINE_IDLE`, `ONLINE_BEAT` and so on, in ms.
 
 ## Adding a game
 1. `src/games/<id>.html`, built on the kit: copy the frame of `twofold.html` and set `GAME` and `KEY`. Rules go into `<id>.engine.js`, their tests into `test/<id>.js`.
@@ -46,4 +56,4 @@ Every screen works on phone, tablet and desktop. The home screen and sheets swit
 Black background, near-black curved bottom panel, big light type, system font, one gold accent and mint for selected. Motion eases out (`cubic-bezier(.2,1,.3,1)`), layout never jumps, cards flip in 3D and are swept off to the left, never faded. Short copy.
 
 ## Deploy (only when asked)
-From this folder: `scp parlor.html server.js user@your-server:/var/www/riffle/` then `ssh user@your-server "pm2 restart riffle --update-env"`. Never touch `/var/www/riffle/data`.
+From this folder: `scp parlor.html server.js online.js user@your-server:/var/www/riffle/` then `ssh user@your-server "pm2 restart riffle --update-env"`. Never touch `/var/www/riffle/data`.

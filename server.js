@@ -1,6 +1,7 @@
 // Pocket Deck server (no dependencies). Stores one small JSON file per profile code in ./data
 // and keeps an in-memory index for the monthly XP leaderboard, unique usernames and month-end prizes.
-// Deploy:  put server.js + parlor.html in /var/www/riffle, then:  PORT=3301 pm2 restart riffle --update-env
+// Playing online with friends lives in online.js; without that file everything else still works.
+// Deploy:  put server.js + online.js + parlor.html in /var/www/riffle, then:  PORT=3301 pm2 restart riffle --update-env
 // nginx proxies riffle.voicu.fun -> 127.0.0.1:3301 (with X-Forwarded-For).
 // Note: scores are reported by the game itself, so the leaderboard is trust-based (fine for friends).
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -148,18 +149,28 @@ function prize(g, id, claimed) {
   } catch (e) { return {}; }
 }
 
+// ---- rooms (online.js, built from src/online.js) ----
+let makeRooms = null; try { makeRooms = require('./online.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; console.log('no online.js, playing online is off'); }
 const hits = new Map(); setInterval(() => hits.clear(), 60000).unref();
 const send = (res, code, body, type = 'application/json') => {
   res.writeHead(code, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
   res.end(body);
 };
-http.createServer((req, res) => {
+const rooms = makeRooms && makeRooms({ file: path.join(DIR, '_online.json'), send, body, accOf, who: id => { const e = idx.get(id); return e ? { name: e.name, av: e.av } : null; }, env: process.env });
+const srv = http.createServer((req, res) => {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-  const n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
   if (req.method === 'OPTIONS') return send(res, 204, '');
-  if (n > 200) return send(res, 429, '{}');
+  let u; try { u = new URL(req.url, 'http://x'); } catch (e) { return send(res, 400, '{}'); }
+  const p = u.pathname, on = p.startsWith('/api/online/');
+  // Per minute: 200 for an address, but saving, leaderboards and prizes of a known profile and an online session have a count of their own, so friends on one Wi-Fi don't use up each other's.
+  const own = on && rooms ? rooms.known(u) : 0; if (own < 0) return send(res, 429, '{"err":"slow"}');
+  if (!own) {
+    const id = (p.match(/^\/api\/profile\/([^/]+)$/) || [])[1] || ((p === '/api/lb' || p === '/api/prize') && u.searchParams.get('id')) || '', key = idx.has(id) ? 'id ' + id : ip, all = 'all ' + ip;
+    const n = (hits.get(key) || 0) + 1, m = (hits.get(all) || 0) + 1; hits.set(key, n); hits.set(all, m);
+    if (n > 200 || m > 1500) return send(res, 429, '{}');
+  }
   finalize();
-  const u = new URL(req.url, 'http://x'), p = u.pathname;
+  if (on) return rooms ? rooms.handle(req, res, u) : send(res, 404, '{"err":"off"}');
   const m = p.match(/^\/api\/profile\/([A-Za-z0-9_-]{16,64})$/);
   if (m) {
     const f = path.join(DIR, m[1] + '.json');
@@ -187,4 +198,4 @@ http.createServer((req, res) => {
   if (p === '/' || p === '/index.html')
     return fs.readFile(path.join(__dirname, 'parlor.html'), (e, b) => e ? send(res, 404, 'not found', 'text/plain') : send(res, 200, b, 'text/html; charset=utf-8'));
   send(res, 404, 'not found', 'text/plain');
-}).listen(PORT, '127.0.0.1', () => console.log('pocket deck on ' + PORT));
+}).listen(PORT, '127.0.0.1', () => console.log('pocket deck on ' + srv.address().port));

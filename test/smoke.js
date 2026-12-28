@@ -27,6 +27,7 @@ async function fits(p, id, w, h) {
     box.forEach(([s, b], i) => box.slice(i + 1).forEach(([t, c]) => { const x = Math.min(b.right, c.right) - Math.max(b.left, c.left), y = Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top); if (x > 1 && y > 1.5) out.push(s + ' over ' + t + ' by ' + Math.round(y)); }));
     return out;
   }, [PARTS[id].filter(s => wide || s !== '#stageWord'), wide]);
+  if (id === 'fourfall') check(await f.evaluate(() => { const a = document.querySelector('.lvs').getBoundingClientRect(), r = document.querySelector('[data-fr]').getBoundingClientRect(); return r.height > 20 && r.top >= a.bottom && r.bottom <= innerHeight - 4; }), tag + 'play with friends is in reach');
   check(!bad.length, tag + 'layout' + (bad.length ? ' [' + bad.join(', ') + ']' : ''));
   await f.click({ nona: '#btn-menu', radix: '#menuBtn' }[id] || '#menu'); await p.waitForTimeout(100); await still(f);
   const s = await f.evaluate(() => { const r = document.querySelector('.sbody,.sheet-body').parentElement.getBoundingClientRect(); return [r.left, innerWidth - r.right, r.top, innerHeight - r.bottom]; });
@@ -419,17 +420,79 @@ async function glyph(b, part) {
   }
   await p.context().close();
 }
+// Playing online: every player is a browser of its own, moves are real taps, and everything the server sends is kept and searched for profile ids.
+async function online(b, part) {
+  const url = 'http://127.0.0.1:' + PORT, eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), all = [], tag = 'online ';
+  const player = async (name, o = {}) => {
+    const c = await b.newContext({ viewport: { width: 412, height: 892 }, hasTouch: true, isMobile: true, extraHTTPHeaders: { 'X-Forwarded-For': '10.0.3.' + part }, ...o.ctx }), p = await c.newPage(), me = { p, c, name, rx: [], wait: [] };
+    p.on('pageerror', e => { fail++; console.log('PAGE ERROR online', name, e.message); });
+    p.on('response', r => { if (r.url().includes('/api/') && !r.url().includes('/events') && !r.url().includes('/api/profile/')) me.wait.push(r.text().then(t => me.rx.push(t), () => {})); });
+    await p.exposeFunction('__got', t => { me.rx.push(t); }); await p.addInitScript(() => { if (window !== top) return; const E = window.EventSource; window.EventSource = class extends E { constructor(u) { super(u); this.addEventListener('message', e => window.__got(e.data)); } }; });
+    await p.goto(url + (o.path || '')); await p.waitForTimeout(700); me.id = await p.evaluate('P.id'); all.push(me);
+    if (!o.fresh) await p.evaluate(async name => { P.name = name; saveP(); await push(); const j = await apost('/api/account/register', { id: P.id, password: 'hunter22' }); if (!j.ok) throw Error('no account: ' + j.err); P.acct = 1; saveP(); }, name);
+    return me;
+  };
+  const game = async x => { await x.p.waitForFunction('active === "fourfall" && loaded.fourfall && !deckBusy', null, { timeout: 15000 }); x.f = await (await x.p.evaluateHandle('frames.fourfall')).asElement().contentFrame(); await x.f.waitForFunction('!!G2'); await x.p.waitForFunction("document.getElementById('sheet').hidden"); return x.f; };
+  const lobby = x => x.p.evaluate('openFriends("fourfall")'), b_ = (x, n) => x.p.click('#netb [data-net=' + n + ']');
+  const pair = async (x, y) => { await lobby(x); await b_(x, 'create'); await x.p.waitForSelector('.rcode'); const code = await x.p.evaluate('room.code'); await lobby(y); await y.p.fill('#rjoin', code.toLowerCase()); await b_(y, 'join'); await y.p.waitForSelector('.rcode'); await start(x, y); return code; };
+  const start = async (x, y) => { await b_(x, 'ready'); await x.p.waitForFunction('room.seats[room.me].ready'); await b_(y, 'ready'); await Promise.all([game(x), game(y)]); };
+  const tap = async (x, c) => { const [l, t] = await x.f.evaluate(c => { const r = bd.getBoundingClientRect(); return [r.left + (c + .5) * r.width / 7, r.top + r.height / 2]; }, c); await x.p.touchscreen.tap(l, t); };
+  // both play by tapping until it is over or enough moves are made; seen from each side the own discs are 1
+  const play = async (xs, seed, stop = 99) => { for (;;) { const x = await Promise.any(xs.map(x => x.f.waitForFunction('!air && (R.phase === "end" || turn())', null, { timeout: 20000 }).then(() => x))); const [g, end] = await x.f.evaluate('[G2.g, R.phase === "end"]'); if (end || g.m.length >= stop) return; await tap(x, FF.think(g, 0, seed).c); await x.f.waitForFunction('G2.g.m.length > ' + g.m.length + ' || R.phase === "end"'); } };
+  const same = async (x, y) => { for (const z of [x, y]) await z.f.waitForFunction('!air && G2.g.m.length === R.g.m.length', null, { timeout: 8000 }); const u = await x.f.evaluate('[G2.g, R.g]'), v = await y.f.evaluate('[G2.g, R.g]'); return eq(u[1], v[1]) && eq(u[0].b, v[0].b.map(k => k && 3 - k)); };
+  const shown = f => f.evaluate(`[...bd.querySelectorAll('.d[data-i]')].map(e => +e.dataset.i).sort((a, b) => a - b).join() === G2.g.b.map((v, i) => v ? i : -1).filter(i => i >= 0).join()`), sav = x => x.p.evaluate(`JSON.parse(localStorage.getItem('fourfall-1'))`);
+  if (part === 0) {
+    // two people from nothing: a room, a link, an account on the way, a full game, a reload, a rematch
+    const x = await player('Host_a'); await x.p.evaluate('showGame("fourfall")'); await x.p.waitForFunction('loaded.fourfall && !deckBusy'); x.f = x.p.frames().at(-1); await x.f.evaluate('drop(3)'); await x.f.waitForFunction('turn()'); const s0 = await sav(x), local = s0.G; await x.f.click('#menu'); await x.f.click('[data-go=friends]').catch(async () => { await x.f.evaluate('go("friends")'); });
+    await x.p.waitForSelector('[data-net=create]'); await b_(x, 'create'); await x.p.waitForSelector('.rcode'); const link = await x.p.evaluate('shareLink()'); check(/\/\?join=[A-Z2-9]{5}$/.test(link), tag + 'a room has a link');
+    const y = await player('Guest', { fresh: true, path: link.slice(url.length) }); check(await y.p.evaluate('location.search') === '', tag + 'the code leaves the address'); await b_(y, 'account'); await y.p.fill('#lg-p', 'hunter22'); await y.p.click('[data-act=register]'); await y.p.waitForSelector('.rcode'); const n = await y.p.evaluate('P.name');
+    check(await y.p.evaluate('room.me') === 1 && await x.p.waitForFunction(n => document.getElementById('netb').textContent.includes(n), n).then(() => true), tag + 'the link leads through a new account into the room, both see each other');
+    await start(x, y); await play([x, y], 21); check(await same(x, y) && await shown(x.f) && await shown(y.f), tag + 'a full game, both boards agree'); const r = await x.f.evaluate('R.res.w'), won = [x, y][r]; if (r >= 0) check(await won.f.evaluate(`$('say').textContent`) === 'You win' && await [y, x][r].f.evaluate(`$('say').textContent.endsWith('wins')`), tag + 'each side sees its own result');
+    const a = await sav(x), z = await sav(y); check(a.on.won + a.on.lost + a.on.drawn === 1 && a.xp + z.xp === (r < 0 ? 20 : 25) && a.coins === s0.coins && z.streak === 0 && eq(a.G, local), tag + 'counted once, small XP, no coins, the game against the bot is untouched');
+    await x.p.reload(); await x.p.waitForTimeout(600); await x.p.waitForFunction('!!room', null, { timeout: 8000 }); await x.p.evaluate('showGame("fourfall")'); await game(x); await x.p.waitForTimeout(400); check(eq((await sav(x)).on, a.on) && (await sav(x)).xp === a.xp, tag + 'not counted again after a reload');
+    await x.f.click('[data-n=again]'); await y.f.waitForFunction(`$('znet').textContent.includes('wants a rematch')`); await y.f.click('[data-n=again]'); await x.f.waitForFunction('R.phase === "play" && G2.g.m.length === 0'); await y.f.click('[data-e="4"]'); check(await x.f.waitForSelector('#s2 .rx').then(() => true), tag + 'rematch and reactions'); await play([x, y], 22); check(await same(x, y) && (await sav(x)).on.ids.length === 2, tag + 'the rematch counts too');
+    await x.f.click('[data-n=leave]'); await x.f.waitForFunction('!G2'); check(eq((await sav(x)).G, local) && await x.f.evaluate('S.G.g.b.filter(Boolean).length === bd.querySelectorAll(".d[data-i]").length'), tag + 'after leaving the old game is back on the board');
+  } else if (part === 1) {
+    // four people in two rooms at once: one loses the connection, one reloads, one cheats
+    const [x, y, u, v] = await Promise.all(['Room1_a', 'Room1_b', 'Room2_a', 'Room2_b'].map(n => player(n))); const codes = await Promise.all([pair(x, y), pair(u, v)]); check(codes[0] !== codes[1], tag + 'four players in two rooms');
+    await Promise.all([(async () => {
+      await play([x, y], 31, 5); await y.p.reload(); await y.p.waitForTimeout(400); await y.p.waitForFunction('!!room', null, { timeout: 8000 }); await y.p.evaluate('active || showGame("fourfall")'); await game(y); check(await same(x, y) && await shown(y.f) && await y.f.evaluate('R.me') === 1, tag + 'a reload returns to the same seat and state');
+      // the network goes away for a moment, moves wait for it
+      await y.c.setOffline(true); await y.p.evaluate('netLost()'); await y.f.waitForFunction(`$('say').textContent === 'Reconnecting…' && !turn()`); await x.f.waitForFunction('pal().away > 0'); check(await x.f.evaluate(`$('s2').classList.contains('off')`), tag + 'the other one sees who is away'); await y.c.setOffline(false); await y.f.waitForFunction('up', null, { timeout: 15000 }); await x.f.waitForFunction('!pal().away'); await play([x, y], 31); check(await same(x, y) && await shown(x.f), tag + 'and the game goes on to the end');
+    })(), (async () => {
+      await play([u, v], 32, 4); const t = await u.f.evaluate('turn()') ? u : v, o = t === u ? v : u, g = await t.f.evaluate('R.g'), n = g.m.length, ask = (z, cmd, d) => z.p.evaluate(([c, d]) => fetch('/api/online/' + c + '?s=' + netKey, { method: 'POST', body: JSON.stringify(d) }).then(r => r.json()).then(j => j.err || 'ok'), [cmd, d]);
+      check(await ask(o, 'act', { c: 3, at: n }) === 'turn' && await ask(t, 'act', { c: 9, at: n }) === 'illegal' && await ask(t, 'claim', {}) === 'early', tag + 'out of turn, illegal and early claims are refused'); await o.f.evaluate('drop(2)'); check(await o.f.evaluate('G2.g.m.length') === n, tag + 'no move on the other one’s turn');
+      // a client that lies to itself is corrected by the server
+      await o.f.evaluate('G2 = { ...G2, g: { ...G2.g, t: 1 } }; netFall(2); G2.own = performance.now(); PB.net("act", { c: 2, at: ' + n + ' })'); await o.f.waitForFunction('!air && G2.g.m.length === ' + n, null, { timeout: 5000 }); check(await same(u, v) && await shown(o.f), tag + 'a made up move is taken back'); await play([u, v], 32); check(await same(u, v), tag + 'and the game still ends the same for both');
+    })()]);
+  } else if (part === 2) {
+    // somebody disappears: the win can be claimed after the time is up, not before. Then a bot takes the seat.
+    const [x, y] = await Promise.all([player('Stays'), player('Goes')]); await pair(x, y); for (const c of [0, 1, 2, 3, 4, 5, 6, 0]) { const z = await Promise.any([x, y].map(z => z.f.waitForFunction('turn()', null, { timeout: 9000 }).then(() => z))); await tap(z, c); await z.f.waitForFunction('!turn()'); } await same(x, y); await y.p.close(); await x.f.waitForFunction('pal().away > 0', null, { timeout: 8000 }); check(!await x.f.$('[data-n=claim]') && await x.f.evaluate('R.claim > 0'), tag + 'no claim at once'); await x.f.waitForSelector('[data-n=claim]', { timeout: 12000 }); await x.f.click('[data-n=claim]'); await x.f.waitForFunction(`$('say').textContent === 'You claimed the win'`); const s = await sav(x); check(s.on.won === 1 && s.xp === 20, tag + 'a claimed win counts');
+    await x.f.click('[data-n=leave]'); await x.f.waitForFunction('!G2'); await lobby(x); await b_(x, 'create'); await x.p.waitForSelector('[data-net=bot]'); await x.p.click('[data-net=bot][data-lv="0"]'); await x.p.waitForSelector('#netb .tag'); check(await x.p.evaluate(`document.querySelector('#netb .tag').textContent + document.getElementById('netb').textContent.includes('Not a person')`) === 'BOTtrue', tag + 'a bot is called a bot in the lobby'); await b_(x, 'ready'); await game(x); check(await x.f.evaluate(`$('s2').textContent.includes('BOT')`), tag + 'and at the board'); await x.p.setViewportSize({ width: 360, height: 640 }); await x.p.waitForTimeout(200); check(await x.f.evaluate(`(u => u.scrollWidth <= u.clientWidth)(document.querySelector('#s2 u'))`), tag + 'also on a small phone');
+    await play([x], 42); await x.p.waitForTimeout(300); const e = await sav(x); check(await x.f.evaluate('R.phase') === 'end' && e.xp === s.xp && eq(e.on, s.on), tag + 'a full game against a bot counts for nothing');
+  } else {
+    // lobby and board on every size
+    for (const [w, h] of SIZES.concat([LAPTOP])) { const wide = w >= 700 && h >= 600, t = tag + w + 'x' + h + ' ', x = await player('S' + w + '_' + h, { ctx: { viewport: { width: w, height: h }, hasTouch: true, isMobile: false } }), y = await player('T' + w + '_' + h);
+      await lobby(x); await b_(x, 'create'); await x.p.waitForSelector('[data-net=bot]'); await still(x.p); const l = await x.p.evaluate(() => { const s = document.getElementById('sh').getBoundingClientRect(), q = document.querySelector('#sh .sbody'); return [q.scrollWidth - q.clientWidth, s.left, innerWidth - s.right, [...document.querySelectorAll('#netb button')].filter(e => { const r = e.getBoundingClientRect(); return r.left < s.left || r.right > s.right || r.height < 30; }).length]; }); check(l[0] <= 0 && Math.abs(l[1] - l[2]) < 2 && !l[3], t + 'lobby fits' + (l[3] || l[0] > 0 ? ' [' + l + ']' : ''));
+      const code = await x.p.evaluate('room.code'); await y.p.evaluate(c => { netCode = c; return openFriends('fourfall'); }, code); await start(x, y); await play([x, y], 51, 2); await x.p.waitForTimeout(500);
+      const bad = await x.f.evaluate(() => { const out = [], r = s => document.querySelector(s).getBoundingClientRect(), box = ['.top', '#s1', '#s2', '#say', '#bd', '#znet'].map(s => [s, r(s)]); for (const [s, b] of box) if (!b.width || b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(s + ' off screen'); box.forEach(([s, a], i) => box.slice(i + 1).forEach(([t, c]) => { if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1.5) out.push(s + ' over ' + t); })); for (const e of document.querySelectorAll('#znet button')) { const q = e.getBoundingClientRect(); if (q.right > innerWidth || q.left < 0 || q.bottom > innerHeight + 1 || q.height < 34) out.push('button ' + e.textContent); } return out; }); check(!bad.length, t + 'board fits' + (bad.length ? ' [' + bad.join(', ') + ']' : ''));
+      if (process.env.SHOTS) { await x.p.screenshot({ path: process.env.SHOTS + '/play-' + w + '.png' }); await x.p.evaluate('openFriends("fourfall")'); await still(x.p); await x.p.screenshot({ path: process.env.SHOTS + '/lobby-' + w + '.png' }); await x.p.evaluate('closeSheet()'); await x.p.waitForTimeout(350); await play([x, y], 51); await x.p.waitForTimeout(1500); await x.p.screenshot({ path: process.env.SHOTS + '/end-' + w + '.png' }); }
+    }
+  }
+  await Promise.all(all.flatMap(x => x.wait)); const leaks = all.filter(x => x.rx.some(t => all.some(y => t.includes(y.id)))); check(all.every(x => x.rx.length > 3) && !leaks.length, tag + part + ' no message has a profile id (' + all.reduce((n, x) => n + x.rx.length, 0) + ' checked)');
+  await Promise.all(all.map(x => x.c.close()));
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
-  for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
-  const srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT } }), gone = new Promise(r => srv.once('exit', r));
+  for (const f of ['server.js', 'parlor.html', 'online.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
+  const srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT, ONLINE_AWAY: 5000, ONLINE_QUIET: 300, ONLINE_BOT: 200, ONLINE_BEAT: 2000, ONLINE_TICK: 200 } }), gone = new Promise(r => srv.once('exit', r));
   const b = await chromium.launch();
   try {
     await new Promise(r => srv.stdout.once('data', r));
     // node test/smoke.js twofold: only the groups with that in their name
     const only = process.argv[2] || '', sz = (n, f, list) => list.map(s => [n + ' ' + s.join('x'), () => f(b, ...s)]), jobs = [
       ...sz('games', games, SIZES.concat([LAPTOP])), ...sz('home', home, SIZES), ['unload', () => unload(b)], ['safe-top', () => safeTop(b, 412, 892)],
-      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...[0, 1].map(i => ['tessel ' + i, () => tessel(b, i)]), ...[0, 1, 2].map(i => ['glyph ' + i, () => glyph(b, i)]), ...[0, 1, 2].map(i => ['fourfall ' + i, () => fourfall(b, i)]), ...[0, 1, 2].map(i => ['patience ' + i, () => patience(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
+      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...[0, 1].map(i => ['tessel ' + i, () => tessel(b, i)]), ...[0, 1, 2].map(i => ['glyph ' + i, () => glyph(b, i)]), ...[0, 1, 2].map(i => ['fourfall ' + i, () => fourfall(b, i)]), ...[0, 1, 2, 3].map(i => ['online ' + i, () => online(b, i)]), ...[0, 1, 2].map(i => ['patience ' + i, () => patience(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
     if (!jobs.length) throw Error('no test group called ' + only);
     await Promise.all(jobs.map(([n, f]) => f().catch(e => { fail++; console.log(n + ' stopped: ' + e.message.split('\n')[0] + ' FAILED'); })));
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }

@@ -23,7 +23,9 @@ function FourfallRules() {
     const b = g.b.slice(), m = g.m.concat(c); b[i] = g.t; const l = line(b, i);
     return { b, m, t: 3 - g.t, w: l.length ? g.t : m.length === W * H ? 3 : 0, l };
   }
-  return { W, H, create, land, drop };
+  // the same position with the players swapped: online everybody sees themselves as player 1
+  const flip = g => ({ ...g, b: g.b.map(p => p && 3 - p), t: 3 - g.t, w: g.w === 1 || g.w === 2 ? 3 - g.w : g.w });
+  return { W, H, create, land, drop, flip };
 }
 
 /* ---------- bots: a position, a level and a seed go in, a column comes out ----------
@@ -130,10 +132,12 @@ const FourfallPay = (() => {
   const CAP = 600, WINS = [15, 60, 180], DRAWS = [5, 20, 60], LOSSES = [0, 3, 8];
   // xp for a finished game of player me; losing on purpose in a few moves pays nothing
   const reward = (g, lv, me) => !g.w ? 0 : g.w === me ? WINS[lv] : g.w === 3 ? DRAWS[lv] : g.b.filter(p => p === me).length < 8 ? 0 : LOSSES[lv];
-  const left = (day, today) => CAP - (day.d === today ? day.xp : 0);
+  // Against a friend, me won, drew (3) or lost: little, because two people could just let each other win. Nothing when it stopped before anyone could have won.
+  const CAPF = 100, friend = (g, w, me) => g.m.length < 7 ? 0 : w === me ? 20 : w === 3 ? 10 : g.b.filter(p => p === me).length < 6 ? 0 : 5;
+  const left = (day, today, cap = CAP) => cap - (day.d === today ? day.xp : 0);
   // day: { d: local date, xp: paid on it }
-  function pay(day, today, xp) { const n = Math.max(0, Math.min(xp, left(day, today))); return { xp: n, coins: n * 2, day: { d: today, xp: CAP - left(day, today) + n } }; }
-  return { CAP, WINS, reward, left, pay };
+  function pay(day, today, xp, cap = CAP) { const n = Math.max(0, Math.min(xp, left(day, today, cap))); return { xp: n, coins: n * 2, day: { d: today, xp: cap - left(day, today, cap) + n } }; }
+  return { CAP, CAPF, WINS, reward, friend, left, pay };
 })();
 
 const FR = FourfallRules(), FB = FourfallBot(FR);

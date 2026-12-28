@@ -1,4 +1,4 @@
-// Bundles src/ into the single file parlor.html. Run: node build.js
+// Bundles src/ into the single file parlor.html, and the rooms with their rules into online.js for the server. Run: node build.js
 const fs = require('fs'), path = require('path');
 const at = p => path.join(__dirname, p), read = p => fs.readFileSync(at(p), 'utf8').replace(/\r\n/g, '\n');
 const games = {};
@@ -18,4 +18,7 @@ if (kb > 700) throw Error('icons are ' + Math.round(kb) + ' KB, keep them under 
 const json = JSON.stringify(games).replace(/<\//g, '<\\/').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 const out = read('src/shell.html').replace('/*__AVS__*/', () => read('src/avatars.js')).replace('/*__GAMES__*/', () => json).replace('/*__ICONS__*/', () => JSON.stringify(icons));
 fs.writeFileSync(at('parlor.html'), out);
+// the server gets the same rules as the browser, each engine in a scope of its own
+const online = read('src/online.js').replace(/require\('\.\/games\/(\w+)\.engine\.js'\)/g, (_, id) => '(() => { const module = { exports: {} };\n' + read('src/games/' + id + '.engine.js') + '\nreturn module.exports; })()');
+fs.writeFileSync(at('online.js'), '// Built by build.js from src/online.js and src/games/*.engine.js. Do not edit.\n' + online);
 console.log('built parlor.html', out.length, Object.keys(games).join(', '), Object.keys(icons).length + ' icons, ' + Math.round(kb) + ' KB');

@@ -16,13 +16,14 @@ window.PB=(function(){
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
   else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
+  else if(d.t==='net'){try{window.__net&&window.__net(d)}catch(x){console.error(x)}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
  return{game:GAME,ic,avOf:id=>{try{return standalone?'':'<span class="pb-av">'+parent.avInner(id,64)+'</span>'}catch(e){return''}},icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
   openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
-  stats:o=>post({t:'stats',stats:o}),lb:cb=>{lbCb=cb;post({t:'lb'})},prizeDone:d=>post({t:'prizeDone',month:d.month}),on:f=>subs.push(f),hello:()=>post({t:'hello'})}
+  stats:o=>post({t:'stats',stats:o}),lb:cb=>{lbCb=cb;post({t:'lb'})},prizeDone:d=>post({t:'prizeDone',month:d.month}),friends:()=>post({t:'friends'}),net:(cmd,o)=>post({t:'net',cmd,o}),on:f=>subs.push(f),hello:()=>post({t:'hello'})}
 })();
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),fmt=n=>Math.round(+n||0).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -67,7 +68,7 @@ function statsHtml(){const d=new Date(),ms=new Date(d.getFullYear(),d.getMonth()
 function lbHtml(d){const row=r=>'<div class="lbr'+(r.me?' me':'')+'"><span class="lrk">'+r.rank+'</span>'+(r.svg||'')+'<div class="lnm"><b>'+esc(r.name)+'</b><small>'+LBSUB(r)+'</small></div><span class="lxp">'+fmt(r.xp)+' XP</span></div>';
  if(d.off)return'<div class="cnt">The leaderboard needs the hosted version with auto sync on.</div>';if(d.err)return'<div class="cnt">Could not load the leaderboard.</div>';
  return'<div class="cnt" style="margin-bottom:10px">Month-end prizes: '+(d.prizes||[]).map((p,i)=>(i+1)+'. '+fmt(p)).join(' · ')+'</div>'+(d.rows.length?d.rows.map(row).join(''):'<div class="cnt">Nobody has earned XP this month yet.</div>')+(d.me?'<div class="cnt">…</div>'+row(d.me):'')}
-function go(n){if(n=='home'){closeSheet();return PB.home()}cur=n;
+function go(n){if(n=='home'){closeSheet();return PB.home()}if(n=='friends'){closeSheet();return PB.friends()}cur=n;
  if(n=='menu')return sheet('',menuHtml());if(n=='stats')return sheet('Stats',statsHtml(),1);
  if(n=='lb'){sheet('Leaderboard','<div id="lbx"><div class="cnt">Loading…</div></div>',1);return PB.lb(d=>{if(cur=='lb'&&$('lbx'))$('lbx').innerHTML=lbHtml(d)})}
  sheet(SHEETS[n][0],SHEETS[n][1](),1)}

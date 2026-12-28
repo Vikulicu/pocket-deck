@@ -42,6 +42,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 .star svg{fill:none;stroke:#f4f4f4;transition:fill .2s,stroke .2s}.star.on svg{fill:var(--gold);stroke:var(--gold)}
 .pill{background:#e8e8e8;color:#111;border-radius:30px;padding:15px 44px;font-size:17px;transition:transform .15s}
 .pill:active{transform:scale(.96)}
+/* playing with friends */
+.rcode{font-size:44px;font-weight:300;letter-spacing:.2em;text-indent:.2em;text-align:center;-webkit-user-select:text;user-select:text}
+.two{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}.two .sbt{margin:0}
+.st2{min-height:66px}.st2 .av0{width:46px;height:46px;border-radius:50%;border:2px dashed #5a5a62;flex:none}.st2.off .pav{opacity:.4}
+.tag{font-size:12px;letter-spacing:.06em;padding:3px 8px;border-radius:9px;background:#4a4a52;color:#e6e6ea;margin-left:8px;font-weight:400;vertical-align:2px}.rdy{color:var(--mint);font-size:15px;white-space:nowrap}.rdy.no{color:#9a9ca1}
+.jn{display:flex;gap:10px;align-items:center}.jn .inp{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.2em}.jn .sbt{margin:0}.pill.wd{display:block;width:100%;max-width:340px;margin:14px auto 0}
 /* game host */
 #gv{position:fixed;inset:0;z-index:20;background:#000;visibility:hidden;clip-path:inset(0 round 0)}
 #gv.open{visibility:visible}
@@ -181,11 +187,11 @@ async function push(){const b=base();if(b===null){syncMsg='Needs the hosted vers
  try{const r=await fetch(b+'/api/profile/'+P.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},P,{saves:collectSaves()}))});
   if(r.ok){const j=await r.json();if(j.name&&(j.name!==P.name||(j.nm||'')!==P.nm)){P.name=j.name;P.nm=j.nm||'';try{localStorage.setItem(PK,JSON.stringify(P))}catch(e){}paintTop();sendProfile()}syncMsg='Synced '+new Date().toLocaleTimeString()}else syncMsg='Server error '+r.status}
  catch(e){syncMsg='Offline, saved on this device'}}
-function applyRemote(d,id){const srv=P.srv;P=Object.assign(defP(),d);delete P.saves;P.srv=srv;if(id)P.id=id;P.claimed=d.claimed||{};P.games=d.games||{};
+function applyRemote(d,id){const srv=P.srv,was=P.id;P=Object.assign(defP(),d);delete P.saves;P.srv=srv;if(id)P.id=id;P.claimed=d.claimed||{};P.games=d.games||{};
  if(!P.unlocked.includes(P.av))P.av='riffle:12';
  for(const g in (d.saves||{}))if(SK[g])try{localStorage.setItem(SK[g],d.saves[g])}catch(e){}
  try{localStorage.setItem(PK,JSON.stringify(P))}catch(e){}
- Object.keys(frames).forEach(killFrame);sortDeck();paintTop();sendProfile()}
+ if(P.id!==was)netOff(true);Object.keys(frames).forEach(killFrame);sortDeck();paintTop();sendProfile()}
 async function pull(id){const b=base();if(b===null)return'err';
  try{const r=await fetch(b+'/api/profile/'+(id||P.id));if(r.status==404){if(!id)await push();return'nf'}if(!r.ok)return'err';const d=await r.json();
   if(id||d.upd>P.upd){applyRemote(d,id);return'ok'}if(d.upd<P.upd)await push();return'same'}catch(e){return'err'}}
@@ -209,7 +215,7 @@ function tabRow(t,x,smooth){if(!t)return;t.scrollLeft=x;const on=t.querySelector
  let x0=0,s0=0,down=false,moved=false;t.addEventListener('pointerdown',e=>{if(e.pointerType!='mouse')return;down=true;moved=false;x0=e.clientX;s0=t.scrollLeft});
  t.addEventListener('pointermove',e=>{if(!down)return;if(!(e.buttons&1)){down=false;return}if(Math.abs(e.clientX-x0)>5)moved=true;if(moved)t.scrollLeft=s0-(e.clientX-x0)});
  t.addEventListener('pointerup',()=>{down=false});t.addEventListener('click',e=>{if(moved){e.stopPropagation();moved=false}},true)}
-function closeSheet(){const s=$('sheet'),sh=$('sh');if(s.hidden)return;const id=++closing;sh.style.transition='transform .28s cubic-bezier(.5,0,.9,.4)';sh.style.transform='translateY(100%)';s.style.transition='opacity .28s';s.style.opacity='0';setTimeout(()=>{if(id===closing)s.hidden=true},300)}
+function closeSheet(){const s=$('sheet'),sh=$('sh');netAcc=false;if(s.hidden)return;const id=++closing;sh.style.transition='transform .28s cubic-bezier(.5,0,.9,.4)';sh.style.transform='translateY(100%)';s.style.transition='opacity .28s';s.style.opacity='0';setTimeout(()=>{if(id===closing)s.hidden=true},300)}
 (()=>{let y0=0,t0=0,dy=0,on=false;const sh=$('sh'),s=$('sheet');
  sh.addEventListener('pointerdown',e=>{if(!e.target.closest('.grab'))return;on=true;y0=e.clientY;t0=e.timeStamp;dy=0;sh.style.transition='none';s.style.transition='none';try{sh.setPointerCapture(e.pointerId)}catch(_){}});
  sh.addEventListener('pointermove',e=>{if(!on)return;dy=Math.max(0,e.clientY-y0);sh.style.transform='translateY('+dy+'px)';s.style.opacity=String(1-Math.min(.7,dy/Math.max(1,sh.offsetHeight)))});
@@ -248,11 +254,12 @@ const ACT={
  copy(){try{navigator.clipboard.writeText(P.id);syncMsg='Code copied'}catch(e){syncMsg='Copy failed'}openProfile()},
  async sync(){syncMsg='Syncing…';openProfile();const r=await pull();if(r=='err'||r=='nf')await push();else if(r=='ok')syncMsg='Loaded newer progress';else await push();openProfile()},
  async restore(){const c=$('rc').value.trim();if(!/^[A-Za-z0-9_-]{16,64}$/.test(c)){syncMsg='Invalid code';return openProfile()}const r=await pull(c);syncMsg=r=='ok'?'Profile restored':r=='nf'?'No profile with that code':'Could not reach the server';openProfile()},
- async register(){const pw=$('lg-p').value;if(pw.length<6){acMsg='Password needs at least 6 characters';return openProfile()}acMsg='Creating…';openProfile();await push();try{const j=await apost('/api/account/register',{id:P.id,password:pw});if(j.ok){P.acct=1;saveP();acMsg='Account created. Log in anywhere as '+j.name}else acMsg=j.err||'Could not create the account'}catch(e){acMsg='Could not reach the server'}openProfile()},
- async login(){const u=($('lg-u').value||'').trim(),pw=$('lg-p2').value;if(!u||!pw){acMsg='Enter your username and password';return openProfile()}acMsg='Logging in…';openProfile();try{const j=await apost('/api/account/login',{name:u,password:pw});if(!j.ok){acMsg=j.err||'Could not log in';return openProfile()}const r=await pull(j.id);if(r=='ok'){P.acct=1;saveP();acMsg='Logged in as '+P.name}else acMsg='Could not load that profile'}catch(e){acMsg='Could not reach the server'}openProfile()},
+ async register(){const pw=$('lg-p').value;if(pw.length<6){acMsg='Password needs at least 6 characters';return openProfile()}acMsg='Creating…';openProfile();await push();try{const j=await apost('/api/account/register',{id:P.id,password:pw});if(j.ok){P.acct=1;saveP();acMsg='Account created. Log in anywhere as '+j.name;if(afterAcc())return}else acMsg=j.err||'Could not create the account'}catch(e){acMsg='Could not reach the server'}openProfile()},
+ async login(){const u=($('lg-u').value||'').trim(),pw=$('lg-p2').value;if(!u||!pw){acMsg='Enter your username and password';return openProfile()}acMsg='Logging in…';openProfile();try{const j=await apost('/api/account/login',{name:u,password:pw});if(!j.ok){acMsg=j.err||'Could not log in';return openProfile()}const r=await pull(j.id);if(r=='ok'){P.acct=1;saveP();acMsg='Logged in as '+P.name;if(afterAcc())return}else acMsg='Could not load that profile'}catch(e){acMsg='Could not reach the server'}openProfile()},
  async chpw(){const o=$('op').value,n=$('np').value;if(n.length<6){acMsg='New password needs at least 6 characters';return openProfile()}try{const j=await apost('/api/account/password',{id:P.id,old:o,new:n});acMsg=j.ok?'Password changed':(j.err||'Could not change the password')}catch(e){acMsg='Could not reach the server'}openProfile()}};
-$('sh').addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-tab],[data-av],[data-set],[data-go],[data-lb],[data-x],[data-fav],[data-open]');if(!b)return;const d=b.dataset;
- if(d.x!=null)closeSheet();
+$('sh').addEventListener('click',e=>{const b=e.target.closest('[data-net],[data-act],[data-tab],[data-av],[data-set],[data-go],[data-lb],[data-x],[data-fav],[data-open]');if(!b)return;const d=b.dataset;
+ if(d.net)NETB[d.net](b);
+ else if(d.x!=null)closeSheet();
  else if(d.fav){toggleFav(d.fav);openGrid()}
  else if(d.open){if(!active){closeSheet();pos=at(d.open);layout(true);openGame(d.open)}}
  else if(d.act)ACT[d.act](b);
@@ -261,6 +268,7 @@ $('sh').addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-
  else if(d.set!=null){P.sync=+d.set;saveP();openProfile()}
  else if(d.go=='prof')openProfile();
  else if(d.lb){lbGame=d.lb;openLB()}});
+$('sh').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='rjoin')NETB.join()});
 $('sh').addEventListener('change',e=>{if(e.target.id=='srv'){P.srv=e.target.value.trim().replace(/\/$/,'');saveP()}});
 /* ---------- leaderboards (one per game, never mixed) ---------- */
 let lbGame=META[0].id,lbCache={};
@@ -279,6 +287,60 @@ function localRow(g){const s=P.games[g];if(!s)return'';return'<div class="lbr me
 async function openLB(){curSheet='lb';const g=lbGame;
  sheet('Leaderboards','<div class="tabs">'+Object.keys(GN).map(k=>'<button class="tab'+(g==k?' on':'')+'" data-lb="'+k+'">'+GN[k]+'</button>').join('')+'</div><div class="cnt" style="margin-bottom:8px">Ranked by monthly '+GN[g]+' XP only</div><div id="lbb"><div class="cnt">Loading…</div></div>');
  const d=await fetchLB(g);if(curSheet=='lb'&&lbGame==g&&$('lbb'))$('lbb').innerHTML=lbRows(d,g)}
+/* ---------- playing with friends: the shell holds the connection and the lobby, the game gets the room through the bridge ----------
+   Events come in over one long connection, wishes go out as single requests. Both bring the whole room, n says which one is newer. */
+const ONLINE={fourfall:{bots:['Easy','Medium','Hard']}},RK='pocket-deck-room'; /* RK: this device was in a room, so look for it after a reload */
+const NETERR={busy:'Finish or leave your other game first',nocode:'No room with that code',full:'That room is full',started:'They are in the middle of a game. Try again in a bit.',slow:'Too many tries, wait a minute',crowded:'The server is busy, try again later',account:'You need an account to play online',net:'No connection'};
+let netKey='',netES=null,netUp=false,netSeen=0,netTry=0,netT=0,netGoing=null,room=null,netGame='',netCode='',netMsg='',netWas=0;
+const netWant=()=>!!room||!!netWas||(curSheet=='net'&&!$('sheet').hidden);
+function netOff(forget){clearTimeout(netT);netES&&netES.close();netES=null;netUp=false;netKey='';netGoing=null;if(forget)setRoom(null,true)}
+/* gives '' once connected, or what went wrong */
+function netOn(){if(netUp)return Promise.resolve('');return netGoing=netGoing||(async()=>{const b=base();if(b===null)return'net';clearTimeout(netT);netES&&netES.close();netES=null;
+  try{if(!P.acct)return'account';const h=await apost('/api/online/hello',{id:P.id});if(!h.s)return h.err||'net';netKey=h.s;
+   return await new Promise(done=>{const es=netES=new EventSource(b+'/api/online/events?s='+netKey),t=setTimeout(()=>{if(es===netES)done('net')},9000);netSeen=Date.now();
+    es.onmessage=e=>{if(es!==netES)return;netSeen=Date.now();const d=JSON.parse(e.data);if(d.t=='hello'){netUp=true;netTry=0;clearTimeout(t);setRoom(d.room,true);done('')}else netGot(d)};
+    es.addEventListener('hb',()=>{if(es!==netES)return;netSeen=Date.now();if(room)netAsk('ping')});
+    es.onerror=()=>{if(es!==netES)return;clearTimeout(t);netLost();done('net')}})}catch(e){return'net'}})().finally(()=>{netGoing=null})}
+function netLost(){netES&&netES.close();netES=null;netUp=false;paintNet();toRoom();if(!netWant())return;clearTimeout(netT);netT=setTimeout(async()=>{const e=await netOn();if(e=='net'&&netWant())netLost();else paintNet()},Math.min(15000,700*2**netTry++))}
+/* a phone that slept: the connection may look open and be dead */
+const netWake=()=>{if(document.hidden||!netWant())return;if(!netUp||Date.now()-netSeen>50000){netTry=0;netLost()}else if(room)netAsk('ping')};
+document.addEventListener('visibilitychange',netWake);addEventListener('online',netWake);setInterval(()=>{if(netUp&&Date.now()-netSeen>50000)netLost();if(netUp&&!netWant())netOff()},10000);
+async function netAsk(cmd,o){try{const r=await fetch(base()+'/api/online/'+cmd+'?s='+netKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o||{})});if(r.status==403){netLost();return{err:'net'}}const j=await r.json();if('room'in j)setRoom(j.room,!!j.err);return j}catch(e){return{err:'net'}}}
+function netGot(d){if(d.t=='room')setRoom(d.room);else if(d.t=='react')room&&post(room.game,{t:'net',room,react:{seat:d.seat,e:d.e},up:netUp});else if(d.t=='closed'){setRoom(null,true);toast(d.why=='idle'?'The room closed, nobody played for a while':'The room is closed')}}
+function setRoom(r,any){const old=room;if(r&&old&&r.code==old.code&&(r.n<old.n||(r.n==old.n&&!any)))return;room=r||null;netWas=room?1:0;try{room?localStorage.setItem(RK,room.code):localStorage.removeItem(RK)}catch(e){}
+ if(old&&(!room||room.game!=old.game))post(old.game,{t:'net',room:null});toRoom();paintDeck();
+ const began=room&&room.phase=='play'&&!(old&&old.gid==room.gid);
+ if(began){if(curSheet=='net'&&!$('sheet').hidden)closeSheet();if(!active&&!deckBusy)showGame(room.game);else if(active&&active!=room.game)toast('Your '+GN[room.game]+' game has started')}else paintNet()}
+/* no: the last wish was refused, so the game takes back what it already showed */
+const toRoom=no=>{if(room)post(room.game,{t:'net',room,up:netUp,no})};
+function showGame(id){if(active||deckBusy)return;pos=at(id);layout(true);openGame(id)}
+async function openFriends(id){netGame=id;netMsg='';curSheet='net';sheet('Play with friends','<div id="netb"></div>');paintNet();if(base()!==null&&P.acct&&!netUp){const e=await netOn();if(e&&e!='net')netMsg=NETERR[e]||'';else if(e)netLost();if(!e&&netCode)await joinCode()}else if(netCode&&netUp)await joinCode();paintNet()}
+async function joinCode(){const c=netCode;netCode='';const j=await netAsk('join',{code:c});netMsg=j.err?NETERR[j.err]||'That did not work':'';if(j.err&&curSheet!='net')toast(netMsg);if(room)netGame=room.game;paintNet()}
+/* after creating an account or logging in: back to what needed it */
+let netAcc=false;function afterAcc(){if(!netAcc)return false;netAcc=false;openFriends(netGame);return true}
+const shareLink=()=>(P.srv||location.origin)+'/?join='+room.code;
+function paintNet(){const b=$('netb');if(!b||curSheet!='net'||$('sheet').hidden)return;const f=b.querySelector('#rjoin'),typed=f?f.value:'',foc=f&&document.activeElement===f;b.innerHTML=netHtml();const g=b.querySelector('#rjoin');if(g){g.value=typed;if(foc)g.focus()}}
+function netHtml(){const msg=netMsg?'<div class="msg" style="text-align:center">'+esc(netMsg)+'</div>':'';
+ if(base()===null)return'<div class="cnt">Playing with friends needs the hosted version.</div>';
+ if(!P.acct)return'<div class="card"><div class="cnt" style="font-size:16px">Friends see your name and avatar, so you need an account first. It takes a password and nothing else.</div><button class="pill wd" data-net="account">Create an account</button></div>'+msg;
+ if(!netUp)return'<div class="cnt" style="padding:30px 0">'+(netTry>1?'No connection. Trying again…':'Connecting…')+'</div>'+msg;
+ if(!room)return'<div class="card"><button class="pill wd" style="margin-top:0" data-net="create">Create a '+GN[netGame]+' room</button><div class="cnt" style="margin-top:12px">You get a code and a link for your friend</div></div><h3>Have a code?</h3><div class="jn"><input class="inp" id="rjoin" maxlength="7" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button class="sbt p" data-net="join">Join</button></div>'+msg;
+ const r=room,me=r.seats[r.me]||{},host=r.host==r.me,bots=ONLINE[r.game].bots;
+ return'<div class="card"><div class="cnt">'+GN[r.game]+' room</div><div class="rcode" aria-label="Code '+[...r.code].join(' ')+'">'+r.code+'</div><div class="two">'+(navigator.share?'<button class="sbt p" data-net="share">Share link</button>':'')+'<button class="sbt'+(navigator.share?'':' p')+'" data-net="copy">Copy link</button></div></div>'
+ +r.seats.map((s,i)=>!s||s.gone?'<div class="lbr st2"><span class="av0"></span><div class="lnm"><b>Free seat</b><small>'+(host?'Wait for a friend, or add a bot':'Waiting for a friend')+'</small></div></div>'+(host&&r.phase!='play'?'<div class="rw"><span>Add a bot</span><div class="seg">'+bots.map((n,k)=>'<button data-net="bot" data-seat="'+i+'" data-lv="'+k+'">'+n+'</button>').join('')+'</div></div>':'')
+  :s.bot?'<div class="lbr st2">'+ic('bot',46)+'<div class="lnm"><b>'+bots[s.bot-1]+'<span class="tag">BOT</span></b><small>Not a person</small></div>'+(host&&r.phase!='play'?'<button class="sbt" style="margin:0" data-net="nobot" data-seat="'+i+'">Remove</button>':'')+'</div>'
+  :'<div class="lbr st2'+(i==r.me?' me':'')+(s.away?' off':'')+'">'+avHtml(s.av,46)+'<div class="lnm"><b>'+esc(s.name)+'</b><small>'+[i==r.me?'You':'',i==r.host?'Host':'',s.away?'Away':''].filter(Boolean).join(' · ')+'</small></div><span class="rdy'+(s.ready?'':' no')+'">'+(r.phase=='play'?'Playing':s.ready?'Ready ✓':'Not ready')+'</span></div>').join('')
+ +(r.phase=='play'?'<button class="pill wd" data-net="game">Back to the game</button>':r.seats.every(s=>s&&!s.gone)?'<button class="pill wd" data-net="ready">'+(me.ready?'Not ready after all':'I’m ready')+'</button>':'')+msg+'<button class="sbt" style="display:block;margin:16px auto 0;background:none;color:#9a9ca1" data-net="leave">Leave room</button>'}
+const netDo=async(cmd,o)=>{const j=await netAsk(cmd,o);netMsg=j.err?NETERR[j.err]||'That did not work':'';paintNet()};
+const NETB={account(){acMsg='';openProfile();netAcc=true;setTimeout(()=>{const i=$('lg-p');i&&i.scrollIntoView({block:'center'})},60)},create(){netDo('create',{game:netGame})},join(){const v=$('rjoin').value.trim();if(!v)return $('rjoin').focus();netCode=v;joinCode()},
+ async share(){try{await navigator.share({title:'Pocket Deck',text:'Play '+GN[room.game]+' with me',url:shareLink()})}catch(e){}},
+ async copy(){let ok=false;try{await navigator.clipboard.writeText(shareLink());ok=true}catch(e){const a=document.createElement('textarea');a.value=shareLink();a.style.cssText='position:fixed;opacity:0;user-select:text;-webkit-user-select:text';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch(x){}a.remove()}toast(ok?'Link copied':'Could not copy, use the code '+room.code)},
+ bot(b){netDo('bot',{seat:+b.dataset.seat,lv:+b.dataset.lv})},nobot(b){netDo('bot',{seat:+b.dataset.seat,lv:null})},ready(){netDo('ready',{on:room.seats[room.me].ready?0:1})},
+ leave(b){if(room.phase=='play'&&!b.dataset.s){b.dataset.s=1;b.textContent='Your friend wins then. Tap again to leave';return}netDo('leave')},game(){const g=room.game;closeSheet();showGame(g)}};
+/* what a game may ask for */
+async function netFrom(id,d){if(!room||room.game!=id||!['act','claim','react','ready','leave','back'].includes(d.cmd))return;const j=await netAsk(d.cmd,d.o);if(j.err&&j.err!='slow'){toRoom(1);if(j.err=='net')toast(NETERR.net)}else if(d.cmd=='back'&&room)openFriends(id)}
+function netBoot(){let c='';try{c=new URLSearchParams(location.search).get('join')||'';if(c)history.replaceState(history.state,'',location.pathname)}catch(e){}
+ try{netWas=localStorage.getItem(RK)?1:0}catch(e){}if(c){netCode=c.slice(0,7);openFriends(Object.keys(ONLINE)[0])}else if(netWas&&P.acct)netOn().then(e=>{if(e=='net')netLost();else if(e)netWas=0})}
 /* ---------- top bar ---------- */
 function paintTop(){$('bprof').innerHTML=avHtml(P.av,42)}
 $('blb').innerHTML=ic('trophy',32);
@@ -310,12 +372,14 @@ async function trim(){if(trimming)return;trimming=true;
 function profFor(){return{name:P.name,av:P.av,avSvg:avInner(P.av,100),unlocked:P.unlocked}}
 function sendProfile(){for(const id in frames)if(loaded[id])post(id,{t:'profile',profile:profFor()})}
 addEventListener('message',async e=>{const d=e.data;if(!d||d.p!=='parlor')return;const id=Object.keys(frames).find(k=>frames[k].contentWindow===e.source);if(!id)return;
- if(d.t=='hello'){loaded[id]=1;post(id,Object.assign({t:'safe'},safe));post(id,{t:'profile',profile:profFor()});flushPrize(id);paintDeck();escKey(id);focusGame(id)}
+ if(d.t=='hello'){loaded[id]=1;post(id,Object.assign({t:'safe'},safe));post(id,{t:'profile',profile:profFor()});if(room&&room.game==id)toRoom();flushPrize(id);paintDeck();escKey(id);focusGame(id)}
  else if(d.t=='stats'){if(JSON.stringify(P.games[id])!==JSON.stringify(d.stats)){P.games[id]=d.stats;saveP();paintDeck()}}
  else if(d.t=='saved'){saveCb[id]&&saveCb[id](!!d.ok)}
  else if(d.t=='unlock'){if(CATMAP[d.id]&&!P.unlocked.includes(d.id)){P.unlocked.push(d.id);saveP()}}
  else if(d.t=='equip'){if(CATMAP[d.id]){if(!P.unlocked.includes(d.id))P.unlocked.push(d.id);P.av=d.id;saveP()}}
  else if(d.t=='openProfile'){openProfile()}
+ else if(d.t=='friends'){if(ONLINE[id])openFriends(id)}
+ else if(d.t=='net'){netFrom(id,d)}
  else if(d.t=='home'){closeGame()}
  else if(d.t=='fullscreen'){fs()}
  else if(d.t=='lb'){const r=await fetchLB(id);post(id,{t:'lb',data:r})}
@@ -372,7 +436,7 @@ const art={riffle:scene('#3a2a5c',[['cardace',34,37,62,-10],['cardjack',65,38,62
  fourfall:scene('#5d2a6b',[['fourfall',50,42,80]]),
  patience:scene('#4b3a55',[['patience',50,42,80]])};
 function buildDeck(){$('deck').innerHTML=META.map(m=>'<div class="dc" data-id="'+m.id+'"><div class="art">'+art[m.id]+'</div><span class="st"></span><span class="live" hidden>Open</span><div class="cap"><h2>'+m.name+'</h2><small>'+m.sub+'</small></div></div>').join('');cards={};[...$('deck').children].forEach(c=>{cards[c.dataset.id]=c});DECK=order()}
-function paintDeck(){Object.keys(cards).forEach(id=>{const c=cards[id],s=P.games[id];c.querySelector('.st').textContent=s?'Lv '+(s.level||1)+' · '+fmt(s.xp)+' XP':'';c.querySelector('.live').hidden=!loaded[id]})}
+function paintDeck(){Object.keys(cards).forEach(id=>{const c=cards[id],s=P.games[id];c.querySelector('.st').textContent=s?'Lv '+(s.level||1)+' · '+fmt(s.xp)+' XP':'';const l=c.querySelector('.live'),r=room&&room.game==id;l.hidden=!loaded[id]&&!r;l.textContent=r?'Room '+room.code:'Open'})}
 const WIDE=matchMedia('(min-width:700px) and (min-height:600px)'),cardW=()=>{const c=$('deck').firstChild;return c?c.offsetWidth:260},stepW=()=>cardW()*(WIDE.matches?.97:.66);
 function layout(snap){const w=cardW(),st=stepW(),n=DECK.length;if(snap)$('deck').classList.add('drag');
  /* on wide screens the row stops at its ends (and stands still if it all fits) instead of leaving half the screen empty */
@@ -405,7 +469,7 @@ measureSafe();['fullscreenchange','webkitfullscreenchange'].forEach(e=>document.
 if(window.ResizeObserver)new ResizeObserver(measureSafe).observe($('sp')); /* some browsers settle the inset after the event */
 buildDeck();try{pos=at(localStorage.getItem(LAST))}catch(e){}paintTop();paintDeck();layout(true);
 try{history.replaceState({},'')}catch(e){}
-pull().then(r=>{if(r=='ok')toast('Loaded your saved progress');checkPrizes()});
+pull().then(r=>{if(r=='ok')toast('Loaded your saved progress');checkPrizes();netBoot()});
 setInterval(checkPrizes,600000);
 </script>
 </body>

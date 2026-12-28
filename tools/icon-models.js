@@ -219,6 +219,16 @@ export const ICONS = {
     const sq = (c, t, tc, dot) => { const g = group(box(1.86, 1.86, .6, .3, plastic(c)), at(text(t, .98, 0, plastic(tc)), 0, dot ? .12 : 0, .31)); if (dot) g.add(at(ball(.11, plastic('#fff')), 0, -.68, .28)); return g; };
     return group(at(sq('#7a66ff', 'B', '#fff', 1), -.98, -.72, .1, .12), at(sq(C.cream, 'C', C.ink), 1.02, -.86, -.35, -.14), at(group(seal, at(text('A', 1.06, 0, plastic('#2a3208')), 0, 0, .25)), .1, 1.0, .4, -.06));
   },
+  // two players side by side, arms over shoulders implied by the overlap
+  friends() {
+    const one = (c, x, z, k) => { const g = group(lathe([[0, -1], [.92, -1, .3], [.92, -.2, .75], [.2, .34, .2], [0, .34]], plastic(c), 96), ball(.62, plastic(c === C.gold ? '#ffe2ad' : '#c9d4ff'), 0, .95, 0)); g.position.set(x, -.35, z); g.scale.setScalar(k); return g; };
+    return group(one('#5b6cff', -.72, -.35, 1), one(C.gold, .72, .3, 1.02));
+  },
+  // a small robot: nobody should take it for a person
+  bot() {
+    const g = group(box(2.5, 1.95, 1.5, .5, plastic('#cfd6e6'), 0, -.15, 0), box(1.9, 1.05, .3, .24, plastic('#1d2233'), 0, -.12, .7), ball(.2, plastic('#5ff0bd'), -.44, -.1, .86), ball(.2, plastic('#5ff0bd'), .44, -.1, .86), mesh(new THREE.CylinderGeometry(.08, .08, .6, 20), plastic('#8d97ad'), 0, 1.05, 0), ball(.24, plastic(C.coral), 0, 1.42, 0));
+    for (const s of [-1, 1]) g.add(box(.3, .8, .7, .13, plastic('#8d97ad'), s * 1.36, -.15, 0)); return g;
+  },
   // four open lanes: rings and full discs, a slanted four of rings, the last one still falling in
   fourfall() {
     const g = group(box(3.7, .42, 1.1, .2, plastic('#4b1f5c'), 0, -1.72, 0)), ring = '#f07fdd', full = '#ffeccb';
