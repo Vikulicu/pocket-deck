@@ -207,6 +207,14 @@ export const ICONS = {
       g.add(at(puff(rounded([[h - f, h], [h, h - f], [h - f, h - f]], .1), .2, .07, plastic(flap)), 0, 0, d / 2 + .02), at(text(t, s * .44, 0, plastic('#fff')), -s * .04, -s * .06, d / 2)); return g; };
     return group(at(sheet(2.1, '#5b6cff', '#c3ccff', '2'), -.95, .85, -.35, .1), at(sheet(2.3, C.coral, '#ffd0d6', '4'), .6, -.68, .35, -.07));
   },
+  // four open lanes: rings and full discs, a slanted four of rings, the last one still falling in
+  fourfall() {
+    const g = group(box(3.7, .42, 1.1, .2, plastic('#4b1f5c'), 0, -1.72, 0)), ring = '#f07fdd', full = '#ffeccb';
+    const token = (x, y, own, z = .1) => { const o = own ? mesh(new THREE.TorusGeometry(.275, .145, 28, 56), plastic(ring)) : lathe([[0, -.15], [.42, -.15, .1], [.42, .15, .1], [.3, .15, .03], [.27, .1, .03], [0, .1]], plastic(full), 64); if (!own) o.rotation.x = PI / 2; g.add(at(o, x, y, z)); };
+    for (let c = 0; c < 4; c++) { const x = (c - 1.5) * .9; g.add(box(.84, 3.3, .22, .1, plastic(c % 2 ? '#7d3c94' : '#6c3083'), x, -.05, -.2));
+      for (let r = 0; r <= c; r++) token(x, -1.18 + r * .87 + (c === 3 && r === 3 ? .62 : 0), r === c, c === 3 && r === 3 ? .3 : .1); }
+    return g;
+  },
   abacus() {
     const f = plastic(C.violet), g = group(box(.34, 3.1, .5, .16, f, -1.6, 0, 0), box(.34, 3.1, .5, .16, f, 1.6, 0, 0), box(3.5, .34, .5, .16, f, 0, 1.5, 0), box(3.5, .34, .5, .16, f, 0, -1.5, 0)), bead = c => mesh(new THREE.SphereGeometry(.36, 40, 28).scale(.68, 1, 1), plastic(c));
     [[C.coral, 4, 1], [C.gold, 2, 3], [C.mint, 3, 2]].forEach(([c, l, r], i) => { const y = .9 - i * .9, rod = mesh(new THREE.CylinderGeometry(.06, .06, 3.1, 20), plastic('#cbd2ea'), 0, y, 0); rod.rotation.z = PI / 2; g.add(rod); for (let k = 0; k < l; k++) g.add(at(bead(c), -1.2 + k * .5, y)); for (let k = 0; k < r; k++) g.add(at(bead(c), 1.2 - k * .5, y)); }); return g;
