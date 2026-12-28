@@ -180,6 +180,12 @@ export const ICONS = {
     const g = group(box(3.5, 3.5, .4, .19, plastic('#0f6b55'), 0, 0, -.28)), v = ['5', '3', '', '', '7', '1', '8', '', '2'];
     v.forEach((t, i) => g.add(tile((i % 3 - 1) * 1.06, (1 - (i / 3 | 0)) * 1.06, t === '7' ? C.gold : t ? C.cream : '#1f9c7c', t, t === '7' ? '#fff' : '#17604d'))); return g;
   },
+  // two sheets of card folding into one another, a corner turned over on each
+  twofold() {
+    const sheet = (s, c, flap, t) => { const h = s / 2, f = s * .3, d = .5, g = group(puff(rounded([[-h, h], [h - f, h], [h, h - f], [h, -h], [-h, -h]], .24), d, .16, plastic(c)));
+      g.add(at(puff(rounded([[h - f, h], [h, h - f], [h - f, h - f]], .1), .2, .07, plastic(flap)), 0, 0, d / 2 + .02), at(text(t, s * .44, 0, plastic('#fff')), -s * .04, -s * .06, d / 2)); return g; };
+    return group(at(sheet(2.1, '#5b6cff', '#c3ccff', '2'), -.95, .85, -.35, .1), at(sheet(2.3, C.coral, '#ffd0d6', '4'), .6, -.68, .35, -.07));
+  },
   abacus() {
     const f = plastic(C.violet), g = group(box(.34, 3.1, .5, .16, f, -1.6, 0, 0), box(.34, 3.1, .5, .16, f, 1.6, 0, 0), box(3.5, .34, .5, .16, f, 0, 1.5, 0), box(3.5, .34, .5, .16, f, 0, -1.5, 0)), bead = c => mesh(new THREE.SphereGeometry(.36, 40, 28).scale(.68, 1, 1), plastic(c));
     [[C.coral, 4, 1], [C.gold, 2, 3], [C.mint, 3, 2]].forEach(([c, l, r], i) => { const y = .9 - i * .9, rod = mesh(new THREE.CylinderGeometry(.06, .06, 3.1, 20), plastic('#cbd2ea'), 0, y, 0); rod.rotation.z = PI / 2; g.add(rod); for (let k = 0; k < l; k++) g.add(at(bead(c), -1.2 + k * .5, y)); for (let k = 0; k < r; k++) g.add(at(bead(c), 1.2 - k * .5, y)); }); return g;

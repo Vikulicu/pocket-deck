@@ -1,0 +1,21 @@
+// Twofold rules: merging in all four directions, new tiles, undo, end of game, seeded games.
+const T = require('../src/games/twofold.engine.js'), assert = require('assert');
+let n = 0, bad = 0; const t = (name, f) => { n++; try { f(); } catch (e) { bad++; console.log('FAILED ' + name + ': ' + e.message.split('\n')[0]); } };
+const eq = assert.deepStrictEqual, Z = [0, 0, 0, 0], DIRS = ['left', 'right', 'up', 'down'];
+// a line as seen from the wall the tiles move to, placed on the board for each direction
+const put = (line, dir) => { const b = Array(16).fill(0); line.forEach((v, k) => { b[{ left: 4 + k, right: 7 - k, up: k * 4 + 1, down: (3 - k) * 4 + 1 }[dir]] = v; }); return b; };
+for (const d of DIRS) for (const [a, z, gain] of [[[2, 2, 2, 2], [4, 4, 0, 0], 8], [[2, 2, 2, 0], [4, 2, 0, 0], 4], [[4, 2, 2, 0], [4, 4, 0, 0], 4], [[2, 2, 4, 0], [4, 4, 0, 0], 4], [[2, 0, 0, 2], [4, 0, 0, 0], 4], [[0, 0, 0, 8], [8, 0, 0, 0], 0], [[4, 4, 8, 16], [8, 8, 16, 0], 8], [[2, 4, 2, 4], [2, 4, 2, 4], 0]])
+  t(d + ' ' + a, () => { const s = T.slide(put(a, d), d); eq(s.b, put(z, d)); eq(s.gain, gain); eq(s.changed, a.join() !== z.join()); eq(s.moves.length, a.filter(Boolean).length); });
+t('move list leads to the new board', () => { for (const d of DIRS) { const b = [2, 2, 4, 4, 0, 2, 0, 2, 8, 0, 8, 8, 2, 4, 2, 2], s = T.slide(b, d), o = Array(16).fill(0); s.moves.forEach(m => { o[m.t] += b[m.f]; }); eq(o, s.b);
+  for (const m of s.moves) eq(m.m, s.moves.filter(x => x.t === m.t).length - 1); } });
+t('a move that changes nothing is refused', () => { const g = { ...T.create(1), b: [2, 4, 0, 0, ...Z, ...Z, ...Z] }; eq(T.play(g, 'left'), null); eq(T.play(g, 'up'), null); assert(T.play(g, 'right')); });
+t('no moves left', () => { const full = [2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 4, 2]; eq(T.canMove(full), false); for (const [i, v] of [[1, 2], [15, 4], [11, 2], [4, 2], [0, 0]]) eq(T.canMove(full.map((x, k) => k === i ? v : x)), true); eq(T.canMove([2, 4, 8, 16, 32, 64, 128, 256, 2, 4, 8, 16, 32, 64, 128, 256]), false); eq(T.canMove([2, 4, 8, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2, 4, 8]), false); });
+t('a new tile appears only on an empty cell, about 90% twos', () => { let r = 7, two = 0; const b = [2, 0, 4, 0, ...Z, 8, 8, 8, 8, ...Z]; for (let i = 0; i < 20000; i++) { const s = T.spawn(b, r); r = s.r; assert(b[s.at] === 0); two += s.b[s.at] === 2; eq(s.b.filter((v, k) => v !== b[k]).length, 1); } assert(Math.abs(two / 20000 - .9) < .01, 'twos ' + two / 20000); });
+const run = (seed, max = 1e5) => { let g = T.create(seed), i = 0; const log = []; while (!g.over && g.mv < max) { const p = T.play(g, DIRS[[0, 3, 1, 2][i % 4]]) || DIRS.map(d => T.play(g, d)).find(Boolean); i++; if (!p) break; g = p.g; log.push(g.b.join()); } return { g, log }; };
+t('same seed, same game', () => { eq(run(42).log, run(42).log); assert(run(42).log.join() !== run(43).log.join()); });
+t('300 full games', () => { for (let s = 0; s < 300; s++) { const { g } = run(s); eq(g.over, 1); eq(T.canMove(g.b), false); for (const d of DIRS) { eq(T.play(g, d), null); eq(T.slide(g.b, d).changed, false); } assert(g.b.every(v => v > 1 && (v & (v - 1)) === 0)); } });
+t('one undo, exact state, same next tile', () => { let g = run(5, 40).g; const a = JSON.stringify([g.b, g.r, g.score, g.mv]), d = DIRS.find(d => T.play(g, d)), p = T.play(g, d).g, u = T.undo(p); eq(JSON.stringify([u.b, u.r, u.score, u.mv]), a); eq(T.play(u, d).g.b, p.b); eq(T.undo(u), null); eq(T.undo(T.play(u, d).g), null); });
+t('undo reopens a lost game, but not a paid one', () => { const { g } = run(9); assert(T.canUndo(g)); eq(T.undo(g).over, 0); eq(T.undo({ ...g, paid: 1 }), null); });
+t('2048 is noticed once and the game goes on', () => { const g = { ...T.create(3), b: [1024, 1024, ...Z, 0, 0, ...Z, ...Z] }, p = T.play(g, 'left').g; eq([g.won, p.won, p.over], [0, 1, 0]); assert(DIRS.some(d => T.play(p, d))); eq(T.undo(p).won, 0); });
+t('rewards', () => { const g = (tile, score, over) => ({ b: [tile, ...Array(15).fill(0)], score, over, won: tile >= 2048 ? 1 : 0 }); eq(T.reward(g(128, 1500, 0)).xp, 0); eq(T.reward(g(64, 600, 1)).xp, 0); assert(T.reward(g(256, 2500, 0)).xp > 0); assert(T.reward(g(2048, 20000, 1)).xp > 10 * T.reward(g(256, 2500, 1)).xp); });
+console.log('twofold rules: ' + (n - bad) + ' of ' + n + ' ok'); process.exit(bad ? 1 : 0);

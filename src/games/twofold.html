@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twofold</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/*__KIT_CSS__*/
+:root{--accent:#9aa8ff}
+#app{touch-action:none;--ph:138px;--bd:min(92cqw,calc(100cqh - 62px - 104px - var(--ph) - 18px))}
+#info{flex:none;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+#score{font-size:46px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums}
+#best{font-size:14px;color:var(--mut);height:20px}
+.gain{position:absolute;left:50%;top:14px;font-size:19px;color:var(--accent);pointer-events:none;animation:gain .8s var(--ease) forwards}
+@keyframes gain{from{opacity:1;transform:translate(60px,14px)}to{opacity:0;transform:translate(60px,-14px)}}
+#stage{flex:1;min-height:0;display:grid;place-items:center}
+#bd{--g:calc(var(--bd)*.024);--t:calc((var(--bd) - 5*var(--g))/4);--d:110ms;position:relative;width:var(--bd);height:var(--bd);border-radius:calc(var(--bd)*.055);background:#101116}
+.slot,.t{position:absolute;left:var(--g);top:var(--g);width:var(--t);height:var(--t);transform:translate(calc(var(--x)*(var(--t) + var(--g))),calc(var(--y)*(var(--t) + var(--g))))}
+.slot{border-radius:calc(var(--t)*.16);background:#191b22}
+.t{transition:transform var(--d) cubic-bezier(.3,.6,.3,1);z-index:1}.t.under{z-index:0}
+/* a tile is a sheet of card with one corner folded over; the fold grows with the number */
+.t i{position:absolute;inset:0;clip-path:polygon(0 0,calc(100% - var(--f)) 0,100% var(--f),100% 100%,0 100%);border-radius:calc(var(--t)*.16);background:var(--c);color:var(--k);display:grid;place-items:center;font-style:normal;font-weight:400;font-size:calc(var(--t)*var(--fs));letter-spacing:-.03em;overflow:hidden;box-shadow:inset 0 calc(var(--t)*-.03) 0 rgba(0,0,0,.16)}
+.t i::after{content:"";position:absolute;right:0;top:0;width:var(--f);height:var(--f);background:linear-gradient(to top right,rgba(255,255,255,.34) 49%,#101116 51%);border-radius:0 0 0 calc(var(--f)*.24);box-shadow:-1px 1px 4px rgba(0,0,0,.22)}
+.t.new i{animation:new .2s var(--ease) backwards}.t.pop i{animation:pop .24s cubic-bezier(.2,1.2,.3,1)}
+@keyframes new{from{transform:scale(.3);opacity:0}}@keyframes pop{35%{transform:scale(1.13)}}
+#msg{position:absolute;inset:0;z-index:3;border-radius:inherit;background:rgba(6,6,9,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;animation:fade .4s}
+#msg .big{font-size:calc(var(--bd)*.13)}#msg>*{animation:in .5s var(--ease) backwards}
+#panel{height:var(--ph);display:grid;place-items:center}
+.zone{grid-area:1/1;display:flex;gap:18px;align-items:center;transition:opacity .3s,transform .45s var(--ease)}.zone.off{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+#undo{position:relative}#tip{display:none}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:86px}.sw u{height:40px;border-radius:9px;display:grid;place-items:center;text-decoration:none;font-size:16px}
+@container (max-height:700px){#info{height:80px}#score{font-size:38px}#app{--ph:118px}#stage{--bd:min(92cqw,calc(100cqh - 62px - 80px - 118px - 14px))}#panel{height:118px}.ab{width:76px}.gain{top:4px}}
+@media (min-width:700px) and (min-height:600px){
+#app{--ph:150px}#stage{--bd:min(88cqw,calc(100cqh - 72px - 120px - 150px - 20px))}#info{height:120px}#score{font-size:64px}#best{font-size:16px}#panel{height:150px}.ab{width:92px}}
+/* landscape: board at full height, score and buttons beside it */
+@media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
+#app{display:grid;grid-template:72px 1fr auto 1fr/1fr auto 320px 1fr;column-gap:clamp(20px,3cqw,64px)}
+.top{grid-column:1/-1}#stage{grid-area:2/2/-1/3;padding:20px 0 24px;--bd:min(calc(100cqh - 72px - 44px),calc(100cqw - 330px - 3*clamp(20px,3cqw,64px)),760px)}
+#info{grid-area:2/3;align-self:end;margin-bottom:24px}
+#panel{grid-area:3/3;height:190px;align-content:center;gap:16px}#panel::before{inset:0;border-radius:36px}
+#tip{display:block;color:var(--mut);font-size:14px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <!--KIT_TOP-->
+ <div id="info"><div id="score" aria-live="off">0</div><div id="best"></div></div>
+ <div id="stage"><div id="bd" role="img" aria-label="Board"><div id="msg" hidden></div></div></div>
+ <div id="panel">
+  <div class="zone off" id="zplay">
+   <button class="ab" id="undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+   <button class="ab" id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+  </div>
+  <div class="zone off" id="zend"></div>
+  <div id="tip">Swipe or use the arrow keys</div>
+ </div>
+</div>
+<div id="sheet" hidden><div class="sh" id="sh"></div></div>
+<div id="toast"></div>
+<script>
+const GAME='twofold',KEY='twofold-1';
+/*__KIT_JS__*/
+/*__ENGINE__*/
+/* tile sets: name, price, then hue, saturation and lightness from the 2 to the 2048 */
+const SETS=[['Dusk',0,226,352,30,86,25,70],['Lagoon',1500,214,158,34,72,22,68],['Ember',1500,350,406,34,92,22,66],['Meadow',4000,170,74,24,70,20,66],['Orchid',4000,262,322,30,80,24,76],['Graphite',9000,225,225,6,8,18,90]];
+const DEF=()=>({top:0,set:0,own:[0],st:{games:0,wins:0,best:0,top:0,moves:0},G:null});
+const extraStats=()=>({top:S.top}),onMonth=()=>{S.top=0},LBSUB=r=>'tile '+fmt(r.top)+' · best '+fmt(r.best);
+const statRows=()=>{const s=S.st;return[[fmt(s.best),'Best score'],[fmt(s.top),'Highest tile'],[fmt(S.bw),'Best this month'],[fmt(S.bs),'Best streak this month'],[fmt(s.games),'Games'],[fmt(s.wins),'Reached 2048'],[fmt(s.moves),'Moves']]};
+function look(v,si){const p=SETS[si==null?S.set:si],n=Math.log2(v),k=Math.min(1,(n-1)/10),m=(a,b)=>a+(b-a)*k,l=n>11?94:m(p[6],p[7]);
+ return'--c:hsl('+m(p[2],p[3])+' '+(n>11?60:m(p[4],p[5]))+'% '+l+'%);--k:'+(l>56?'#15151c':'#f4f4f4')+';--f:calc(var(--t)*'+Math.min(.42,.1+n*.024)+');--fs:'+[.46,.46,.38,.3,.25,.21][String(v).length-1]}
+const MENU=[['sets','customize','Tiles',()=>SETS[S.set][0]],['how','hint','How to play']];
+const SHEETS={set:['Settings',()=>row('Haptics','',seg('hap',['Off','On']))+RESET],
+ how:['How to play',()=>'<div class="cd"><small>Swipe to slide every tile. Two equal tiles that meet fold into one. Each tile folds once per move.</small></div><div class="cd"><small>Reach 2048, then keep going for a higher tile. You can undo one move per game.</small></div><div class="cd"><small>XP and coins come when a game ends and grow with your score. A game you drop before a 256 tile pays nothing. Your streak counts games in a row with a 512 tile.</small></div>'],
+ sets:['Tiles',()=>'<div class="pg">'+SETS.map((p,i)=>{const o=S.own.includes(i);return'<button class="pk'+(S.set==i?' on':'')+'" data-act="tiles" data-i="'+i+'"><span class="sw">'+[2,32,256,2048].map(v=>'<u style="'+look(v,i)+';background:var(--c);color:var(--k)">'+(v>999?'2k':v)+'</u>').join('')+'</span>'+p[0]+'<small>'+(o?S.set==i?'In use':'Owned':PB.ic('coin',15)+fmt(p[1]))+'</small></button>'}).join('')+'</div>']};
+ACT.tiles=b=>{const i=+b.dataset.i,p=SETS[i];if(!S.own.includes(i)){if(S.coins<p[1])return toast('You need '+fmt(p[1]-S.coins)+' more coins');if(!b.dataset.s){b.dataset.s=1;b.querySelector('small').textContent='Tap again to buy';return}S.coins-=p[1];S.own.push(i);hud()}S.set=i;save();draw();go('sets')};
+const onReset=()=>start();
+kit.load();
+/* ---------- drawing ---------- */
+const bd=$('bd'),msg=$('msg');let tiles=[],queue=[],busy=0,scoreShown=0,sraf=0,confT=0;
+for(let i=0;i<16;i++){const s=document.createElement('div');s.className='slot';s.style.cssText='--x:'+i%4+';--y:'+(i>>2);bd.insertBefore(s,msg)}
+const put=(t,c)=>{t.c=c;t.e.style.setProperty('--x',c%4);t.e.style.setProperty('--y',c>>2)};
+const paint=(t,v)=>{t.v=v;const i=t.e.firstChild;i.style.cssText=look(v);i.textContent=v};
+function add(c,v,cls){const e=document.createElement('div'),t={e};e.className='t'+(cls?' '+cls:'');e.innerHTML='<i></i>';paint(t,v);put(t,c);bd.insertBefore(e,msg);tiles.push(t)}
+function draw(){tiles.forEach(t=>t.e.remove());tiles=[];S.G.b.forEach((v,c)=>{if(v)add(c,v)});state()}
+function score(){const to=S.G.score,from=scoreShown,t0=performance.now();cancelAnimationFrame(sraf);
+ const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/260));scoreShown=from+(to-from)*(1-Math.pow(1-k,3));$('score').textContent=fmt(scoreShown);if(k<1)sraf=requestAnimationFrame(f)};sraf=requestAnimationFrame(f);
+ $('best').textContent='Best '+fmt(Math.max(S.st.best,to))}
+/* everything around the tiles follows from S.G */
+function state(){const g=S.G,end=g.over||g.paid,win=g.won&&!g.seen;score();
+ $('undo').classList.toggle('no',!TF.canUndo(g));$('zplay').classList.toggle('off',!!(end||win));$('zend').classList.toggle('off',!(end||win));
+ bd.setAttribute('aria-label','Board, score '+g.score+', rows '+[0,4,8,12].map(r=>g.b.slice(r,r+4).map(v=>v||'empty').join(' ')).join('; '));
+ if(win&&!end){msg.innerHTML='<div class="big">2048!</div><div class="cnt">Folded all the way. How far can you go?</div>';$('zend').innerHTML='<button class="pill" data-z="on">Keep going</button>'}
+ else if(end){const r=TF.reward(g);msg.innerHTML='<div class="big">'+(g.paid?fmt(g.score):'No moves left')+'</div>'+(g.paid?'<div class="cnt">Highest tile '+fmt(TF.top(g.b))+'</div>'+(r.xp?'<div class="rew"><span>'+PB.ic('coin',24)+fmt(r.coins)+'</span><span class="xp">'+PB.ic('xp',24)+fmt(r.xp)+'</span></div>':''):'<div class="cnt">You still have your undo</div>');
+  $('zend').innerHTML=g.paid?'<button class="pill" data-z="new">New game</button>':'<button class="pill" data-z="undo">Undo</button><button class="pill s" data-z="fin">Finish</button>'}
+ msg.hidden=!(end||win)}
+/* ---------- playing ---------- */
+const open=()=>!S.G.over&&!S.G.paid&&!(S.G.won&&!S.G.seen);
+function press(dir){if(sheetOpen()||!open())return;queue.push(dir);pump()}
+async function pump(){if(busy)return;const me=busy=Date.now()+Math.random();
+ while(queue.length&&busy===me){const fast=queue.length,p=TF.play(S.G,queue.shift());if(!p)continue;
+  S.G=p.g;save();const d=fast>4?35:fast>1?70:110;bd.style.setProperty('--d',d+'ms');
+  const by=new Map(tiles.map(t=>[t.c,t])),into=new Map();
+  for(const m of p.moves){const t=by.get(m.f);if(m.m){if(into.has(m.t))t.e.classList.add('under');into.set(m.t,(into.get(m.t)||[]).concat(t))}t.e.classList.remove('new','pop');put(t,m.t)}
+  await wait(d);if(busy!==me)return;
+  for(const[c,[a,b]]of into){b.e.remove();tiles.splice(tiles.indexOf(b),1);paint(a,a.v*2);void a.e.offsetWidth;a.e.classList.add('pop')}
+  add(p.at,p.g.b[p.at],'new');state();
+  if(p.gain){hap(8);const g=document.createElement('div');g.className='gain';g.textContent='+'+fmt(p.gain);$('info').appendChild(g);setTimeout(()=>g.remove(),800)}
+  if(!open()){queue=[];if(S.G.won&&!S.G.seen)party();if(S.G.over&&!TF.canUndo(S.G)){await wait(500);if(busy!==me)return;settle();state()}}}
+ if(busy===me)busy=0}
+const party=()=>{hap([20,40,20]);confetti(bd,['#9aa8ff','#ff7d92','#f6c86a','#6ee7b7'])};
+/* stop animating and play out what is still queued: used when leaving */
+function flush(){busy=0;while(queue.length&&open()){const p=TF.play(S.G,queue.shift());if(p)S.G=p.g}queue=[];if(S.G.over&&!TF.canUndo(S.G))settle();save();draw()}
+/* Pays a game once: "paid" goes into the same save as the coins. */
+function settle(){const g=S.G;if(!g||g.paid)return;kit.roll();const r=TF.reward(g),t=TF.top(g.b),l=lv(),s=S.st;
+ S.G={...g,paid:1,prev:null};if(g.over||r.xp){s.games++;s.moves+=g.mv;if(g.won)s.wins++;s.best=Math.max(s.best,g.score);s.top=Math.max(s.top,t);S.bw=Math.max(S.bw,g.score);S.top=Math.max(S.top,t);S.streak=t>=512?S.streak+1:0;S.bs=Math.max(S.bs,S.streak)}
+ S.coins+=r.coins;S.xp+=r.xp;save();hud();if(lv()>l)toast('Level '+lv())}
+function start(){busy=0;queue=[];S.G=TF.create(newSeed());save();draw();tiles.forEach(t=>t.e.classList.add('new'))}
+function undo(){if(busy)flush();const g=TF.undo(S.G);if(!g)return;S.G=g;save();draw();hap(8)}
+const calm=()=>{clearTimeout(confT);$('new').lastChild.textContent='New'};
+$('undo').onclick=()=>{calm();undo()};
+$('new').onclick=()=>{if(busy)flush();if(S.G.paid||S.G.over)return;const l=$('new').lastChild;if(S.G.mv>0&&l.textContent!='Sure?'){l.textContent='Sure?';clearTimeout(confT);confT=setTimeout(calm,2500);return}calm();
+ if(S.G.mv>0){const r=TF.reward(S.G);settle();if(r.xp)toast('Last game: +'+fmt(r.xp)+' XP, +'+fmt(r.coins)+' coins')}start()};
+$('zend').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;if(z=='on'){S.G={...S.G,seen:1};save();state()}else if(z=='undo')undo();else if(z=='fin'){settle();state()}else start()};
+/* one swipe, one move: it counts as soon as the finger has gone far enough */
+(()=>{let id=null,x=0,y=0;const a=$('app');
+ a.addEventListener('pointerdown',e=>{if(id!==null&&e.pointerType!='mouse'&&!e.isPrimary)return;if(e.target.closest('button'))return;id=e.pointerId;x=e.clientX;y=e.clientY;try{a.setPointerCapture(id)}catch(_){}});
+ a.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const dx=e.clientX-x,dy=e.clientY-y,ax=Math.abs(dx),ay=Math.abs(dy);if(Math.max(ax,ay)<22)return;id=null;press(ax>ay?dx>0?'right':'left':dy>0?'down':'up')});
+ const end=e=>{if(e.pointerId===id)id=null};a.addEventListener('pointerup',end);a.addEventListener('pointercancel',end)})();
+const KEYS={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+addEventListener('keydown',e=>{if(sheetOpen()||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.length==1?e.key.toLowerCase():e.key,d=KEYS[k];
+ if(d){e.preventDefault();if(!(e.repeat&&queue.length>1))press(d)}else if(k=='z'||k=='u')$('undo').click();else if(k=='Enter'&&!e.target.closest('button')){const b=$('zend').querySelector('.pill');if(b&&!$('zend').classList.contains('off'))b.click()}});
+window.__suspend=()=>{calm();flush()};
+if(!S.G)start();else{if(S.G.over&&!TF.canUndo(S.G))settle();draw()}
+scoreShown=S.G.score;kit.ready();
+</script>
+</body>
+</html>

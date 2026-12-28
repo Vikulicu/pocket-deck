@@ -129,15 +129,16 @@ button:focus-visible,#trk:focus-visible{outline:2px solid var(--mint);outline-of
 const GAMES=/*__GAMES__*/;
 window.ICONS=/*__ICONS__*/; /* rendered by tools/render-icons.js; the games read these from the shell */
 const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+ICONS[n]+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
-const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1'};
-/* deck order: puzzles first, card games last. Favourites move ahead of it, see DECK. */
+const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1',twofold:'twofold-1'};
+/* deck order: puzzles first, card games last. Favourites move ahead of it, see DECK. lb: what a leaderboard row says under the name. */
 const META=[
  {id:'nona',name:'Nona',sub:'Sudoku'},
  {id:'radix',name:'Radix',sub:'Mental math'},
+ {id:'twofold',name:'Twofold',sub:'Merge tiles',lb:r=>'tile '+fmt(r.top)+' · best '+fmt(r.best)},
  {id:'riffle',name:'Riffle',sub:'Blackjack'},
  {id:'kicker',name:'Kicker',sub:'Poker'}];
 const GN=Object.fromEntries(META.map(m=>[m.id,m.name]));
-const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500]};
+const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500],twofold:[10000,6000,4000,2500,1500]};
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),fmt=n=>Math.round(+n||0).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -258,14 +259,15 @@ let lbGame=META[0].id,lbCache={};
 async function fetchLB(game){const b=base();if(b===null||!P.sync)return{off:1};
  try{if(P.sync)await push();const r=await fetch(b+'/api/lb?game='+game+'&id='+encodeURIComponent(P.id));if(!r.ok)throw 0;const d=await r.json();
   const row=x=>Object.assign({},x,{svg:avHtml(x.av,38)});d.rows=d.rows.map(row);if(d.me)d.me=row(d.me);d.prizes=d.prizes||PRIZES[game];lbCache[game]=d;return d}catch(e){return{err:1}}}
-function lbRows(d,game){const row=r=>'<div class="lbr'+(r.me?' me':'')+'"><span class="lrk">'+r.rank+'</span>'+(r.svg||avHtml(r.av,38))+'<div class="lnm"><b>'+esc(r.name)+'</b><small>'+ic('flame',15)+' '+fmt(r.streak)+' · best '+fmt(r.best)+'</small></div><span class="lxp">'+fmt(r.xp)+' XP</span></div>';
+const lbSub=(g,r)=>{const m=META.find(m=>m.id==g);return m&&m.lb?m.lb(r):ic('flame',15)+' '+fmt(r.streak)+' · best '+fmt(r.best)};
+function lbRows(d,game){const row=r=>'<div class="lbr'+(r.me?' me':'')+'"><span class="lrk">'+r.rank+'</span>'+(r.svg||avHtml(r.av,38))+'<div class="lnm"><b>'+esc(r.name)+'</b><small>'+lbSub(game,r)+'</small></div><span class="lxp">'+fmt(r.xp)+' XP</span></div>';
  const pz=(d.prizes||PRIZES[game]);
  let h='<div class="prz">'+pz.map((p,i)=>'<div>#'+(i+1)+'<b>'+(p>=1000?p/1000+'k':p)+'</b></div>').join('')+'</div>';
  if(d.off)return h+'<div class="cnt">The leaderboard needs the hosted version with auto sync on.</div>'+localRow(game);
  if(d.err)return h+'<div class="cnt">Could not load the leaderboard.</div>'+localRow(game);
  h+=d.rows.length?d.rows.map(row).join(''):'<div class="cnt">Nobody has earned XP this month yet.</div>';
  if(d.me)h+='<div class="cnt">…</div>'+row(d.me);return h}
-function localRow(g){const s=P.games[g];if(!s)return'';return'<div class="lbr me"><span class="lrk">·</span>'+avHtml(P.av,38)+'<div class="lnm"><b>'+esc(P.name)+'</b><small>'+ic('flame',15)+' '+fmt(s.streak)+' · best '+fmt(s.best)+'</small></div><span class="lxp">'+fmt(s.xp)+' XP</span></div>'}
+function localRow(g){const s=P.games[g];if(!s)return'';return'<div class="lbr me"><span class="lrk">·</span>'+avHtml(P.av,38)+'<div class="lnm"><b>'+esc(P.name)+'</b><small>'+lbSub(g,s)+'</small></div><span class="lxp">'+fmt(s.xp)+' XP</span></div>'}
 async function openLB(){curSheet='lb';const g=lbGame;
  sheet('Leaderboards','<div class="tabs">'+Object.keys(GN).map(k=>'<button class="tab'+(g==k?' on':'')+'" data-lb="'+k+'">'+GN[k]+'</button>').join('')+'</div><div class="cnt" style="margin-bottom:8px">Ranked by monthly '+GN[g]+' XP only</div><div id="lbb"><div class="cnt">Loading…</div></div>');
  const d=await fetchLB(g);if(curSheet=='lb'&&lbGame==g&&$('lbb'))$('lbb').innerHTML=lbRows(d,g)}
@@ -283,6 +285,10 @@ const frames={},loaded={},pending={};let active=null,deckBusy=false;
 const BR=document.createElement('div');
 function mkFrame(id){const f=document.createElement('iframe');f.className='gf';f.setAttribute('allow','fullscreen');f.setAttribute('title',id);f.srcdoc=GAMES[id].replace('<html lang="en"','<html lang="en" style="--safe-top:'+safe.top+'px"');$('gv').appendChild(f);frames[id]=f;return f}
 function killFrame(id){if(frames[id]){frames[id].remove();delete frames[id];delete loaded[id]}paintDeck()}
+/* keys go to the open game; Escape there closes its sheet, or the game */
+function focusGame(id){if(active===id&&loaded[id]&&$('sheet').hidden)try{frames[id].contentWindow.focus()}catch(e){}}
+function escKey(id){try{const w=frames[id].contentWindow;w.addEventListener('keydown',e=>{if(e.key!='Escape'||active!=id)return;if(!$('sheet').hidden)return closeSheet();
+ const x=w.document.elementFromPoint(w.innerWidth/2,w.innerHeight/2);if(x&&x.closest('#sheet,.sheet-overlay,#sheet-backdrop')){const b=w.document.querySelector('.xb');b&&b.click()}else closeGame()},true)}catch(e){}}
 function post(id,m){const f=frames[id];if(f&&f.contentWindow)try{f.contentWindow.postMessage(Object.assign({p:'parlor'},m),'*')}catch(e){}}
 /* At most MAXF games stay loaded. The least recently used one is asked to save, and is only unloaded once it says it did. */
 const MAXF=3;let lru=[],opens={},trimming=false,saveCb={};
@@ -294,7 +300,7 @@ async function trim(){if(trimming)return;trimming=true;
 function profFor(){return{name:P.name,av:P.av,avSvg:avInner(P.av,100),unlocked:P.unlocked}}
 function sendProfile(){for(const id in frames)if(loaded[id])post(id,{t:'profile',profile:profFor()})}
 addEventListener('message',async e=>{const d=e.data;if(!d||d.p!=='parlor')return;const id=Object.keys(frames).find(k=>frames[k].contentWindow===e.source);if(!id)return;
- if(d.t=='hello'){loaded[id]=1;post(id,Object.assign({t:'safe'},safe));post(id,{t:'profile',profile:profFor()});flushPrize(id);paintDeck()}
+ if(d.t=='hello'){loaded[id]=1;post(id,Object.assign({t:'safe'},safe));post(id,{t:'profile',profile:profFor()});flushPrize(id);paintDeck();escKey(id);focusGame(id)}
  else if(d.t=='stats'){if(JSON.stringify(P.games[id])!==JSON.stringify(d.stats)){P.games[id]=d.stats;saveP();paintDeck()}}
  else if(d.t=='saved'){saveCb[id]&&saveCb[id](!!d.ok)}
  else if(d.t=='unlock'){if(CATMAP[d.id]&&!P.unlocked.includes(d.id)){P.unlocked.push(d.id);saveP()}}
@@ -316,7 +322,7 @@ async function openGame(id){if(active||deckBusy)return;deckBusy=true;const r=car
  gv.classList.add('open');void gv.offsetHeight;
  gv.style.transition='clip-path .55s cubic-bezier(.2,1,.3,1)';gv.style.clipPath='inset(0px 0px 0px 0px round 0px)';
  $('home').classList.add('away');active=id;history.pushState({g:id},'');
- if(loaded[id])post(id,{t:'resume'});
+ if(loaded[id]){post(id,{t:'resume'});focusGame(id)}
  await wait(560);$('hb').hidden=false;deckBusy=false;trim()}
 async function closeGame(fromPop){if(!active||deckBusy)return;deckBusy=true;const id=active;post(id,{t:'suspend'});$('hb').hidden=true;
  if(!fromPop&&history.state&&history.state.g)history.back();
@@ -325,7 +331,7 @@ async function closeGame(fromPop){if(!active||deckBusy)return;deckBusy=true;cons
  await wait(30);const r=cardRect();
  gv.style.transition='clip-path .5s cubic-bezier(.5,0,.2,1)';
  gv.style.clipPath=r?'inset('+r.top+'px '+(W-r.right)+'px '+(H-r.bottom)+'px '+r.left+'px round 28px)':'inset(50% 50% 50% 50% round 28px)';
- await wait(520);gv.classList.remove('open');frames[id]&&frames[id].classList.remove('on');active=null;deckBusy=false;trim()}
+ await wait(520);gv.classList.remove('open');frames[id]&&frames[id].classList.remove('on');active=null;window.focus();deckBusy=false;trim()}
 addEventListener('popstate',()=>{if(active)closeGame(true)});
 $('hb').addEventListener('click',()=>closeGame());
 (()=>{let y0=0,dy=0,on=false;const h=$('hb');
@@ -348,7 +354,8 @@ const scene=(glow,items)=>'<div class="scene" style="--g:'+glow+'">'+items.map(o
 const art={riffle:scene('#3a2a5c',[['cardace',34,37,62,-10],['cardjack',65,38,62,9],['chip5',24,65,28,-8],['chip100',50,69,32,0],['chip50',77,65,28,8]]),
  kicker:scene('#5a1f42',[['cardking',33,36,60,-10],['cardqueen',64,37,60,9],['chip50',27,67,30,-6],['dealer',55,71,27,4],['chip5',79,65,27,8]]),
  nona:scene('#12503f',[['board',50,42,78]]),
- radix:scene('#3b2f78',[['abacus',50,42,80]])};
+ radix:scene('#3b2f78',[['abacus',50,42,80]]),
+ twofold:scene('#2b3a86',[['twofold',50,42,80]])};
 function buildDeck(){$('deck').innerHTML=META.map(m=>'<div class="dc" data-id="'+m.id+'"><div class="art">'+art[m.id]+'</div><span class="st"></span><span class="live" hidden>Open</span><div class="cap"><h2>'+m.name+'</h2><small>'+m.sub+'</small></div></div>').join('');cards={};[...$('deck').children].forEach(c=>{cards[c.dataset.id]=c});DECK=order()}
 function paintDeck(){Object.keys(cards).forEach(id=>{const c=cards[id],s=P.games[id];c.querySelector('.st').textContent=s?'Lv '+(s.level||1)+' · '+fmt(s.xp)+' XP':'';c.querySelector('.live').hidden=!loaded[id]})}
 const WIDE=matchMedia('(min-width:700px) and (min-height:600px)'),cardW=()=>{const c=$('deck').firstChild;return c?c.offsetWidth:260},stepW=()=>cardW()*(WIDE.matches?.97:.66);

@@ -12,7 +12,7 @@ async function open(b, w, h, touch) {
 const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
 const LAPTOP = [1280, 620]; // short window, only the games are checked
 // Inside a running game: full width on tablet and desktop, a phone-width column otherwise; buttons and text on screen and not on top of each other; the menu opens and closes.
-const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'] };
+const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'] };
 // waits until nothing with an end is still moving (endless idle animations don't count)
 const still = f => f.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { polling: 100, timeout: 15000 });
 async function fits(p, id, w, h) {
@@ -28,7 +28,7 @@ async function fits(p, id, w, h) {
     return out;
   }, [PARTS[id].filter(s => wide || s !== '#stageWord'), wide]);
   check(!bad.length, tag + 'layout' + (bad.length ? ' [' + bad.join(', ') + ']' : ''));
-  await f.click({ riffle: '#menu', kicker: '#menu', nona: '#btn-menu', radix: '#menuBtn' }[id]); await p.waitForTimeout(100); await still(f);
+  await f.click({ nona: '#btn-menu', radix: '#menuBtn' }[id] || '#menu'); await p.waitForTimeout(100); await still(f);
   const s = await f.evaluate(() => { const r = document.querySelector('.sbody,.sheet-body').parentElement.getBoundingClientRect(); return [r.left, innerWidth - r.right, r.top, innerHeight - r.bottom]; });
   check(Math.abs(s[0] - s[1]) < 2 && s[2] >= 0 && (wide ? Math.abs(s[2] - s[3]) < 14 && s[3] > 20 : Math.abs(s[3]) < 2), tag + (wide ? 'menu is a centred window' : 'menu is a bottom sheet'));
   if (wide) { check(await f.evaluate(() => { const x = document.querySelector('.xb').getBoundingClientRect(); return [...document.querySelectorAll('.tl,.menu-tile')].every(t => { const r = t.getBoundingClientRect(); return r.top >= x.bottom || r.right <= x.left; }); }), tag + 'close button is clear of the menu'); await f.click('.xb'); await p.waitForTimeout(350); await still(f); check(await f.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !e.closest('#sheet,.sheet-overlay,#sheet-backdrop'); }), tag + 'close button'); }
@@ -81,10 +81,11 @@ async function kicker(b, hands, seat) {
   check(await p.evaluate(`${S}.coins`) === left && await p.evaluate(`${S}.T`) === null, 'kicker stack comes along when leaving');
   await p.context().close();
 }
-// The home screen with ten games (six made up): nothing cut off, and the slider, grid, favourites and last game work.
+// The home screen with ten games (made up ones for those still missing): nothing cut off, and the slider, grid, favourites and last game work.
 async function home(b, w, h) {
   const p = await open(b, w, h, w < 1100), tag = w + 'x' + h + ' home ';
-  await p.evaluate(() => { for (let i = 1; i < 7; i++) { const id = 'mock' + i; META.push({ id, name: 'Mock ' + i, sub: 'Test' }); GN[id] = 'Mock ' + i; PRIZES[id] = [5, 4, 3, 2, 1]; art[id] = art.nona; } buildDeck(); paintDeck(); layout(true); });
+  await p.evaluate(() => { for (let i = 1; META.length < 10; i++) { const id = 'mock' + i; META.push({ id, name: 'Mock ' + i, sub: 'Test' }); GN[id] = 'Mock ' + i; PRIZES[id] = [5, 4, 3, 2, 1]; art[id] = art.nona; } buildDeck(); paintDeck(); layout(true); });
+  const last = await p.evaluate('DECK[9].id'), fav = await p.evaluate('DECK[2].id');
   const inside = sel => p.evaluate(sel => [...document.querySelectorAll(sel)].every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }), sel);
   const settle = () => p.waitForTimeout(700);
   const gap = await p.evaluate(() => { const c = cards[cur()].getBoundingClientRect(), q = s => document.querySelector(s).getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(document.querySelector('.word')); const r = t.getBoundingClientRect(); return c.top >= q('.top').bottom - 1 && c.bottom <= q('#nav').top + 1 && r.left > q('#bprof').right && r.right < q('#blb').left; });
@@ -94,10 +95,10 @@ async function home(b, w, h) {
   const t = await p.locator('#trk').boundingBox(); await p.mouse.click(t.x + 2, t.y + 22); const a = await p.evaluate('pos'); await p.mouse.move(t.x + 4, t.y + 22); await p.mouse.down(); await p.mouse.move(t.x + t.width - 2, t.y + 22, { steps: 5 }); await p.mouse.up();
   check(a === 0 && await p.evaluate('pos') === 9, tag + 'slider');
   await p.click('#bgrid'); await settle(); check(await p.locator('.gt').count() === 10, tag + 'grid shows all games');
-  await p.click('[data-fav=kicker]'); await p.click('[data-fav=mock3]'); await p.keyboard.press('Escape'); await settle();
-  check(await p.evaluate(`DECK.slice(0,3).map(m=>m.id).join() === 'kicker,mock3,nona' && cur() === 'mock6'`), tag + 'favourites go first');
+  await p.click('[data-fav=kicker]'); await p.click(`[data-fav=${fav}]`); await p.keyboard.press('Escape'); await settle();
+  check(await p.evaluate(`DECK.slice(0,3).map(m=>m.id).join() === 'kicker,${fav},nona' && cur() === '${last}'`), tag + 'favourites go first');
   for (const k of ['lb', 'prof']) {
-    await p.evaluate(k => { if (k === 'lb') { lbGame = 'mock6'; openLB(); } else openProfile(); }, k); await settle();
+    await p.evaluate(([k, last]) => { if (k === 'lb') { lbGame = last; openLB(); } else openProfile(); }, [k, last]); await settle();
     check(await p.evaluate(() => { const s = document.querySelector('.sbody'), t = document.querySelector('.tabs'), o = t.querySelector('.on').getBoundingClientRect(), r = t.getBoundingClientRect(); return s.scrollWidth <= s.clientWidth && o.left >= r.left - 1 && o.right <= r.right + 1; }), tag + k + ' sheet and chosen tab fit');
     if (k === 'prof') check(await p.evaluate(`[...document.querySelectorAll('[data-tab]')].map(e=>e.dataset.tab).join() === 'nona,radix,riffle'`), tag + 'no avatar tab for games without avatars');
     await p.keyboard.press('Escape'); await settle();
@@ -146,6 +147,39 @@ async function riffle(b, when) {
   check(same && hands === 1, 'riffle resumes the same hand, reload after ' + when + ', ' + reloads + ' reloads'); check(sums, 'riffle pays once, reload after ' + when);
   await p.context().close();
 }
+// Twofold in the browser: queued moves, swipes, undo, reloads, paying once, keyboard.
+const TF = require('../src/games/twofold.engine.js');
+async function twofold(b, part) {
+  const p = await open(b, 412, 892, false), S = `JSON.parse(localStorage.getItem('twofold-1'))`, G = () => p.evaluate(S + '.G'), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const enter = async () => { await p.evaluate(`openGame('twofold')`); await p.waitForFunction('loaded.twofold && !deckBusy'); return p.frames().at(-1); }, idle = f => f.waitForFunction('!busy && !queue.length'), back = async () => { await p.reload(); await p.waitForTimeout(500); return enter(); };
+  const set = (f, g) => f.evaluate(g => { S.G = { ...TF.create(1), ...g }; save(); draw(); }, g), seen = f => f.evaluate(`tiles.slice().sort((a, b) => a.c - b.c).map(t => t.c + ':' + t.v).join()`), want = g => g.b.map((v, i) => v ? i + ':' + v : '').filter(Boolean).join();
+  let f = await enter();
+  if (part === 0) {
+    let g = await G(); const keys = ['Left', 'Down', 'Right', 'Up', 'Left', 'Left', 'Down', 'Right', 'Down', 'Up', 'Right', 'Left', 'Down', 'Down', 'Up', 'Left'];
+    for (const k of keys) await p.keyboard.press('Arrow' + k); // no click first: the game must have the keyboard
+    for (const k of keys) { const n = TF.play(g, k.toLowerCase()); if (n) g = n.g; } await p.waitForTimeout(400); await idle(f);
+    check(eq(await G(), g) && await seen(f) === want(g), 'twofold fast moves are queued, not lost');
+    f = await back(); check(eq(await G(), g) && await seen(f) === want(g), 'twofold resumes after a reload');
+    const keep = g; const d = ['left', 'right', 'up', 'down'].find(d => TF.play(g, d)), v = { left: [-90, 0], right: [90, 0], up: [0, -90], down: [0, 90] }[d]; g = TF.play(g, d).g;
+    await p.mouse.move(206, 420); await p.mouse.down(); await p.mouse.move(206 + v[0], 420 + v[1], { steps: 6 }); await p.mouse.up(); await idle(f); check(eq(await G(), g), 'twofold swipe is one move');
+    await f.click('#undo'); g = await G(); check(eq(g.b, keep.b) && g.score === keep.score && g.undone === 1 && await f.evaluate(`$('undo').classList.contains('no')`), 'twofold undo, once');
+    for (const k of ['Left', 'Down', 'Right', 'Down', 'Left']) { await p.keyboard.press('Arrow' + k); const n = TF.play(g, k.toLowerCase()); if (n) g = n.g; } await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy');
+    check(eq(await G(), g), 'twofold leaving in mid-move loses nothing'); f = await enter(); check(await seen(f) === want(g), 'twofold comes back the same');
+    await f.click('#menu'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const still = await p.evaluate('active') === 'twofold' && await f.evaluate('!sheetOpen()'); await p.keyboard.press('Escape'); await p.waitForFunction('!active && !deckBusy'); check(still, 'Escape closes the menu, then the game');
+  } else {
+    const money = () => p.evaluate(`[${S}.coins, ${S}.xp]`), full = [2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 512, 8, 16, 16], start = await money();
+    await f.click('#new'); await f.click('#new'); check(eq(await money(), start), 'twofold early restart pays nothing');
+    await set(f, { b: full, score: 9000, mv: 400, undone: 1, r: 3 }); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(900); await idle(f);
+    let g = await G(); for (let i = 0; !g.paid && i < 40; i++) { await p.keyboard.press('Arrow' + ['Left', 'Right', 'Down', 'Up'][i % 4]); await p.waitForTimeout(150); if (i % 8 === 7) await p.waitForTimeout(700); g = await G(); }
+    const r = TF.reward(g), after = await money(); check(g.paid === 1 && r.xp > 0 && after[0] === start[0] + r.coins && after[1] === start[1] + r.xp, 'twofold pays a finished game');
+    f = await back(); f = await back(); await p.waitForTimeout(300); check(eq(await money(), after), 'twofold pays once, also after reloads');
+    await f.click('[data-z=new]'); check((await G()).mv === 0, 'twofold new game'); 
+    await set(f, { b: [1024, 1024, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], score: 9000, mv: 400 }); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500); f = await back();
+    const shown = await f.evaluate(`!msg.hidden && msg.textContent.includes('2048')`); await f.click('[data-z=on]'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); g = await G(); check(shown && g.won === 1 && g.mv === 402 && !g.over, 'twofold celebrates 2048 and goes on');
+    await p.waitForFunction(`P.games.twofold && P.games.twofold.top === 512`); const lb = await p.evaluate(`push().then(() => fetchLB('twofold'))`), me = lb.rows.find(r => r.me); check(me && me.top === 512 && me.best === (await p.evaluate(S + '.bw')), 'twofold leaderboard has best score and highest tile');
+  }
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -153,7 +187,12 @@ async function riffle(b, when) {
   const b = await chromium.launch();
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    await Promise.all([...SIZES.concat([LAPTOP]).map(s => games(b, ...s)), ...SIZES.map(s => home(b, ...s)), unload(b), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => riffle(b, w)), safeTop(b, 412, 892), kicker(b, 2, 0), kicker(b, 2, 1), kicker(b, 2, 2)]);
+    // node test/smoke.js twofold: only the groups with that in their name
+    const only = process.argv[2] || '', sz = (n, f, list) => list.map(s => [n + ' ' + s.join('x'), () => f(b, ...s)]), jobs = [
+      ...sz('games', games, SIZES.concat([LAPTOP])), ...sz('home', home, SIZES), ['unload', () => unload(b)], ['safe-top', () => safeTop(b, 412, 892)],
+      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
+    if (!jobs.length) throw Error('no test group called ' + only);
+    await Promise.all(jobs.map(([n, f]) => f().catch(e => { fail++; console.log(n + ' stopped: ' + e.message.split('\n')[0] + ' FAILED'); })));
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   console.log(fail ? fail + ' problem(s)' : 'all good'); process.exit(fail ? 1 : 0);
 })();
