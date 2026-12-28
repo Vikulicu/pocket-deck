@@ -33,7 +33,9 @@ const BASE=()=>({coins:500,xp:0,streak:0,bs:0,bw:0,season:mkey(),hist:{},cfg:{ha
 let S=null,cur='',coinsShown=0,hudRaf=0,repT=0;
 const lv=()=>Math.floor(S.xp/500),hap=ms=>{if(S.cfg.hap)try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const fresh=()=>{const b=BASE(),d=DEF();return Object.assign(b,d,{cfg:Object.assign(b.cfg,d.cfg),st:d.st||{}})};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(repT);repT=setTimeout(kit.report,1200)}
+/* store() only writes, save() also reports to the shell */
+function store(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){store();clearTimeout(repT);repT=setTimeout(kit.report,1200)}
 function hud(){$('lv').textContent=lv();$('ring').setAttribute('stroke-dashoffset',150.8*(1-(S.xp%500)/500));
  cancelAnimationFrame(hudRaf);const from=coinsShown,to=S.coins,t0=performance.now();
  const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/700)),e=1-Math.pow(1-k,3);coinsShown=from+(to-from)*e;$('coins').textContent=fmt(coinsShown);if(k<1)hudRaf=requestAnimationFrame(step)};hudRaf=requestAnimationFrame(step)}

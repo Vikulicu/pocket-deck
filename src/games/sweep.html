@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sweep</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/*__KIT_CSS__*/
+:root{--accent:#ff9d76}
+#app{--ph:138px}
+#info{flex:none;height:74px;display:grid;place-items:center;text-align:center}
+#info>div{grid-area:1/1;transition:opacity .3s,transform .45s var(--ease)}#info>.off{opacity:0;transform:translateY(-10px);visibility:hidden}
+#nums{display:flex;gap:44px;font-size:32px;font-weight:300;font-variant-numeric:tabular-nums}#nums span{display:flex;align-items:center;gap:10px;min-width:92px}#nums span:first-child{justify-content:flex-end}
+#nums svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#res b{display:block;font-weight:300;font-size:32px;line-height:1.15}#res small{font-size:15px;color:#9a9ca1}
+#stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:pointer}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-mask:linear-gradient(#0000,#000 8px calc(100% - 8px),#0000);mask:linear-gradient(#0000,#000 8px calc(100% - 8px),#0000)}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#panel{height:var(--ph)}
+#ctl{position:absolute;left:0;right:0;bottom:0;height:var(--ph);display:grid;place-items:center}
+.zone{grid-area:1/1;display:flex;gap:16px;align-items:center;transition:opacity .3s,transform .45s var(--ease)}.zone.off{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+.lvs{display:flex;background:#ffffff12;border-radius:26px;padding:4px}.lvs button{width:96px;padding:11px 0;border-radius:22px;font-size:17px;color:#b9bbc0;transition:background .25s,color .25s}.lvs small{display:block;font-size:13px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}.lvs .on{background:#ffffff24;color:#fff}
+#mode{position:relative;display:flex;background:#ffffff12;border-radius:36px;padding:5px}#mode i{position:absolute;left:5px;top:5px;bottom:5px;width:88px;border-radius:31px;background:var(--accent);transition:transform .3s var(--ease)}#mode.f i{transform:translateX(88px)}
+#mode span{position:relative;width:88px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:#b9bbc0;transition:color .2s}#mode svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mode:not(.f) .a,#mode.f .b{color:#1c0f09}
+#new{width:70px}
+#zend{flex-direction:column;gap:10px}
+.sw{width:86px;height:58px;border-radius:14px}
+@container (max-height:700px){#info{height:58px}#nums{font-size:27px}#res b{font-size:25px}#panel,#ctl{--ph:112px}#zend{gap:7px}#zend .pill{padding:12px 28px}#zend .rew{font-size:18px}}
+@media (min-width:700px) and (min-height:600px){#info{height:84px}#nums{font-size:40px}#res b{font-size:38px}.lvs button{width:128px}#mode span,#mode i{width:112px}#mode.f i{transform:translateX(112px)}}
+/* landscape: numbers and result sit left of the buttons, so the board gets the height */
+@media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
+#app{display:grid;grid-template:72px 1fr 108px/1fr auto 1fr}.top{grid-column:1/-1;padding-top:14px}#stage{grid-area:2/1/3/-1}
+#panel{grid-area:3/1/4/-1;height:auto}#ctl{position:static;height:auto;grid-area:3/2;z-index:1;padding-top:6px}
+#info{grid-area:3/1;height:auto;z-index:1;justify-self:end;margin-right:clamp(16px,4cqw,70px);padding-top:6px}#nums{gap:22px;font-size:30px}#nums span{min-width:0}#res b{font-size:28px}
+#zend{flex-direction:row;gap:26px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <!--KIT_TOP-->
+ <div id="info">
+  <div id="nums"><span><svg viewBox="0 0 24 24"><path d="M7 21V4M7 4.5l10.5 4L7 12.5"/></svg><u id="left" style="text-decoration:none">10</u></span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><u id="time" style="text-decoration:none">0:00</u></span></div>
+  <div id="res" class="off" role="status"></div>
+ </div>
+ <div id="stage"><canvas id="cv" role="img" aria-label="Board"></canvas><div id="live" aria-live="polite"></div></div>
+ <div id="panel"></div>
+ <div id="ctl">
+  <div class="zone off" id="zlev"><div class="lvs"></div></div>
+  <div class="zone off" id="zplay">
+   <button id="mode" aria-label="Tap opens"><i></i><span class="a"><svg viewBox="0 0 24 24"><path d="M14.5 3.5l-4 8M7 11l7.5 3.7M7 11c-1 3.500-2.300 5.500-4 7l10.500 3c.9-2 1.200-4 1-6.300"/></svg>Open</span><span class="b"><svg viewBox="0 0 24 24"><path d="M7 21V4M7 4.500l10.500 4L7 12.500"/></svg>Flag</span></button>
+   <button class="ab" id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+  </div>
+  <div class="zone off" id="zend"></div>
+ </div>
+</div>
+<div id="sheet" hidden><div class="sh" id="sh"></div></div>
+<div id="toast"></div>
+<script>
+const GAME='sweep',KEY='sweep-1';
+/*__KIT_JS__*/
+/*__ENGINE__*/
+/* grounds: name, price, colour of the top left and the bottom right corner as hue, saturation, lightness */
+const SETS=[['Dune',0,[32,82,66],[-12,58,52]],['Frost',1500,[190,62,72],[232,52,58]],['Moss',1500,[82,46,60],[158,46,38]],['Plum',4000,[318,52,64],[262,46,48]],['Reef',4000,[168,58,58],[208,66,46]],['Ash',9000,[30,5,66],[220,8,38]]];
+const INK=['','#8fd0ff','#86ecb4','#ffd479','#ff9fb4','#cfaaff','#66e2df','#ffffff','#a9abb3'];
+const DEF=()=>({lv:0,mode:0,set:0,own:[0],times:[0,0,0],cfg:{fair:1},st:{games:0,wins:0,best:[0,0,0],played:[0,0,0],won:[0,0,0]},G:null,v:null});
+const tm=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},exact=ms=>ms?tm(ms)+'.'+Math.floor(ms%1000/100):'–',L=SW.LEVELS;
+const extraStats=()=>({times:S.times}),onMonth=()=>{S.times=[0,0,0]};
+const LBSUB=r=>{const t=r.times||[],i=t[2]?2:t[1]?1:0;return PB.ic('flame',15)+' '+fmt(r.streak||0)+' · '+fmt(r.best)+(r.best==1?' win':' wins')+(t[i]?' · '+L[i].name+' '+tm(t[i]):'')};
+const statRows=()=>{const s=S.st;return L.map((l,i)=>[exact(s.best[i]),'Best time, '+l.name]).concat(L.map((l,i)=>[s.won[i]+' of '+s.played[i],'Won, '+l.name]),[[fmt(S.bw),'Wins this month'],[fmt(S.bs),'Best streak this month']])};
+const ground=(p,k)=>{const m=j=>p[2][j]+(p[3][j]-p[2][j])*k;return[m(0),m(1),m(2)]},hsl=(c,d=0)=>'hsl('+c[0]+' '+c[1]+'% '+(c[2]+d)+'%)';
+const MENU=[['sets','customize','Ground',()=>SETS[S.set][0]],['how','hint','How to play']];
+const SHEETS={set:['Settings',()=>row('No-guess boards','Logic alone always clears them',seg('fair',['Off','On']))+row('Haptics','',seg('hap',['Off','On']))+RESET],
+ how:['How to play',()=>'<div class="cd"><small>Open every cell that hides no mine. A number says how many mines touch its cell. Your first tap is always safe.</small></div><div class="cd"><small>Hold a cell to flag it, or switch the button to Flag. Tap a number with enough flags around it to open the rest. Drag and pinch to move around bigger boards.</small></div><div class="cd"><small>With a mouse: right click flags. With keys: arrows move, Space opens, F flags, M switches, N starts a new board.</small></div><div class="cd"><small>Wins pay more on harder boards and when you are fast. A loss pays a little once half the board is done. Dropping a board pays nothing and ends your streak.</small></div>'],
+ sets:['Ground',()=>'<div class="pg">'+SETS.map((p,i)=>'<button class="pk'+(S.set==i?' on':'')+'" data-act="ground" data-i="'+i+'"><span class="sw" style="background:linear-gradient(135deg,'+hsl(p[2])+','+hsl(p[3])+')"></span>'+p[0]+'<small>'+(S.own.includes(i)?S.set==i?'In use':'Owned':PB.ic('coin',15)+fmt(p[1]))+'</small></button>').join('')+'</div>']};
+ACT.ground=b=>{const i=+b.dataset.i,p=SETS[i];if(!S.own.includes(i)){if(S.coins<p[1])return toast('You need '+fmt(p[1]-S.coins)+' more coins');if(!b.dataset.s){b.dataset.s=1;b.querySelector('small').textContent='Tap again to buy';return}S.coins-=p[1];S.own.push(i);hud()}S.set=i;save();measure();go('sets')};
+const onReset=()=>fresh_(),onCfg=k=>{if(k=='fair'&&!S.G.m){S.G.fair=S.cfg.fair;save()}};
+kit.load();
+/* ---------- clock: runs from the first tap, stops while the game is not on screen ---------- */
+let t0=0,away=false;const clock=()=>S.G.t+(t0?performance.now()-t0:0),sync=()=>{if(t0){const n=performance.now();S.G={...S.G,t:S.G.t+n-t0};t0=n}};
+function run(){const on=S.G.m&&!S.G.over&&!away&&!document.hidden;if(on&&!t0)t0=performance.now();else if(!on&&t0){sync();t0=0}}
+const showTime=()=>{const x=tm(clock());if($('time').textContent!==x)$('time').textContent=x};
+let ticks=0;setInterval(()=>{if(!t0)return;showTime();if(++ticks%20==0){sync();store()}},250);
+const pause=()=>{if(t0){sync();t0=0;store()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else run()});addEventListener('pagehide',pause);
+/* ---------- view: the board is drawn on a canvas. S.v keeps zoom and centre (in cells), null = the default view ---------- */
+const cv=$('cv'),cx=cv.getContext('2d'),mineImg=new Image();mineImg.onload=()=>paint();mineImg.src=PB.icon('mine');
+const FINE=matchMedia('(pointer:fine)');
+let W=0,H=0,cols=9,rows=9,turn=false,cs=30,ox=0,oy=0,lo=20,hi=64,tint=[],nums=null,numsOf=null,raf=0,cur_=-1,held=-1,hover=-1;const an=new Map();
+const pos=i=>{const g=S.G,x=i%g.w,y=i/g.w|0;return turn?[y,x]:[x,y]},idx=(c,r)=>c<0||r<0||c>=cols||r>=rows?-1:turn?c*S.G.w+r:r*S.G.w+c;
+function measure(){const g=S.G,r=$('stage').getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);if(!r.width||!r.height)return;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);cx.setTransform(d,0,0,d,0,0);
+ const fit=(c,q)=>Math.min((W-16)/c,(H-20)/q);turn=fit(g.h,g.w)>fit(g.w,g.h);[cols,rows]=turn?[g.h,g.w]:[g.w,g.h];
+ const f=fit(cols,rows),base=Math.min(72,Math.max(f,FINE.matches?22:32));lo=Math.min(f,base);hi=Math.max(64,base);
+ const p=SETS[S.set];tint=[];for(let i=0;i<g.w*g.h;i++){const[c,q]=pos(i),a=ground(p,(c/(cols-1)+q/(rows-1))/2);tint.push([hsl(a,(c+q)%2?-2.5:0),hsl(a,-15),hsl(a,7)])}
+ if(S.v){cs=Math.max(lo,Math.min(hi,S.v.cs));const[c,q]=turn?[S.v.y,S.v.x]:[S.v.x,S.v.y];ox=W/2-c*cs;oy=H/2-q*cs}else{cs=base;ox=(W-cols*cs)/2;oy=(H-rows*cs)/2}clamp();paint()}
+function clamp(){const f=(o,size,room)=>size<=room-12?(room-size)/2:Math.min(12,Math.max(room-size-12,o));ox=f(ox,cols*cs,W);oy=f(oy,rows*cs,H)}
+const roomy=()=>cols*cs>W-12||rows*cs>H-12;
+function keepView(){const c=(W/2-ox)/cs,q=(H/2-oy)/cs;S.v={cs:Math.round(cs*100)/100,x:turn?q:c,y:turn?c:q}}
+function zoom(k,x,y){const n=Math.max(lo,Math.min(hi,cs*k));k=n/cs;cs=n;ox=x-(x-ox)*k;oy=y-(y-oy)*k;clamp();keepView();paint()}
+const cellAt=(x,y)=>idx(Math.floor((x-ox)/cs),Math.floor((y-oy)/cs));
+/* ---------- drawing ---------- */
+const paint=()=>{if(!raf)raf=requestAnimationFrame(frame)},ease=k=>1-Math.pow(1-k,3);
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect(x,y,w,h,r)};
+function tile(i,x,y,k,down){const g=Math.max(.6,cs*.028),s=(cs-2*g)*k,o=(cs-s)/2,r=cs*.2*k,l=down?0:cs*.075*k,t=tint[i];if(s<1)return;rr(x+o,y+o,s,s,r);cx.fillStyle=t[1];cx.fill();rr(x+o,y+o+(down?cs*.03:0),s,s-l,r);cx.fillStyle=down||i===hover?t[2]:t[0];cx.fill()}
+function pennant(x,y,k,drop){const u=cs,a=x+u*.37,b=y+u*(.76-drop*.5);cx.globalAlpha=Math.min(1,k*2);cx.lineWidth=Math.max(1.4,u*.07);cx.lineCap='round';cx.strokeStyle='#241612';cx.beginPath();cx.moveTo(a,b);cx.lineTo(a,b-u*.52);cx.stroke();cx.fillStyle='#fff';cx.beginPath();cx.moveTo(a,b-u*.55);cx.lineTo(a+u*.36*k,b-u*.39);cx.lineTo(a,b-u*.22);cx.closePath();cx.fill();cx.globalAlpha=1}
+function frame(now){raf=0;const g=S.G;if(!W||!tint.length)return;if(g.m!==numsOf){numsOf=g.m;nums=g.m?SW.numbers(g.w,g.h,g.m):null}
+ cx.clearRect(0,0,W,H);const pad=Math.max(4,cs*.12);rr(ox-pad,oy-pad,cols*cs+2*pad,rows*cs+2*pad,cs*.2+pad);cx.fillStyle='#101116';cx.fill();
+ cx.textAlign='center';cx.textBaseline='middle';cx.font='500 '+cs*.56+'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+ const near=held>=0&&g.s[held]===1&&nums[held]>0?SW.around(g.w,g.h)[held]:null;
+ for(let i=0;i<g.s.length;i++){const[c,q]=pos(i),x=ox+c*cs,y=oy+q*cs;if(x>W||y>H||x<-cs||y<-cs)continue;
+  const a=an.get(i);let k=1;if(a){k=(now-a.t)/a.d;if(k>=1){an.delete(i);k=1}else k=Math.max(0,k)}const e=ease(k),st=g.s[i],mine=nums&&nums[i]<0,lost=g.over===2;
+  const bare=st===1||(lost&&mine&&st!==2);
+  if(bare){if(k>0){const gp=Math.max(.6,cs*.028);if(i===g.hit||nums[i]){rr(x+gp,y+gp,cs-2*gp,cs-2*gp,cs*.2);cx.fillStyle=i===g.hit?'#8f2432':'#1b1c23';cx.fill()}
+    if(mine){const z=cs*.86*(.5+.5*e);if(mineImg.naturalWidth>1)cx.drawImage(mineImg,x+(cs-z)/2,y+(cs-z)/2,z,z)}else if(nums[i]){cx.fillStyle=INK[nums[i]];cx.fillText(nums[i],x+cs/2,y+cs*.535)}}
+   if(k<1)tile(i,x,y,1-e)}
+  else{const dn=i===held||(near&&!st&&near.includes(i));tile(i,x,y,dn?.95:1,dn);if(st===2)pennant(x,y,a&&a.k=='flag'?e:1,a&&a.k=='flag'?1-e:a&&a.k=='win'?Math.sin(k*Math.PI)*.3:0);
+   if(lost&&st===2&&!mine){cx.strokeStyle='#7d1626';cx.lineWidth=cs*.09;cx.beginPath();cx.moveTo(x+cs*.24,y+cs*.24);cx.lineTo(x+cs*.76,y+cs*.76);cx.moveTo(x+cs*.76,y+cs*.24);cx.lineTo(x+cs*.24,y+cs*.76);cx.stroke()}}
+  if(i===cur_){rr(x+1.5,y+1.500,cs-3,cs-3,cs*.2);cx.strokeStyle='#6ee7b7';cx.lineWidth=2.5;cx.stroke()}}
+ if(an.size)paint()}
+function animate(kind,cells,from,step,cap,d){const t=performance.now(),[a,b]=pos(from);for(const i of cells){const[c,q]=pos(i);an.set(i,{k:kind,t:t+Math.min(cap,Math.hypot(c-a,q-b)*step),d})}paint()}
+/* ---------- everything around the board follows from S.G ---------- */
+function state(){const g=S.G,z=g.over?'zend':g.m?'zplay':'zlev';for(const k of['zlev','zplay','zend'])$(k).classList.toggle('off',k!==z);
+ $('left').textContent=SW.left(g);showTime();$('nums').classList.toggle('off',!!g.over);$('res').classList.toggle('off',!g.over);
+ $('mode').classList.toggle('f',!!S.mode);$('mode').setAttribute('aria-label',S.mode?'Tap flags':'Tap opens');
+ document.querySelector('.lvs').innerHTML=L.map((l,i)=>'<button data-lv="'+i+'" class="'+(S.lv==i?'on':'')+'">'+l.name+'<small>'+(S.st.best[i]?tm(S.st.best[i]):l.w+'×'+l.h)+'</small></button>').join('');
+ if(g.over){const e=SW.effort(g),r=SW.reward(g);$('res').innerHTML=g.over==1?'<b>Swept clean</b><small>'+L[g.lv].name+' in '+exact(g.t)+(g.rec?' · new best':'')+'</small>':'<b>Found the wrong one</b><small>'+Math.floor(e.done/e.all*100)+'% done in '+tm(g.t)+'</small>';
+  $('zend').innerHTML=(r.xp?'<div class="rew"><span>'+PB.ic('coin',22)+fmt(r.coins)+'</span><span class="xp">'+PB.ic('xp',22)+fmt(r.xp)+'</span></div>':'')+'<button class="pill" data-new>New board</button>'}
+ cv.setAttribute('aria-label',L[g.lv].name+' board, '+g.w+' by '+g.h+', '+SW.left(g)+' mines left')}
+/* ---------- playing ---------- */
+/* Counts and pays a finished board. S.G, the coins and the "paid" mark go into the same save. */
+function settle(){const g=S.G,s=S.st;if(!g.over||g.paid)return;kit.roll();const r=SW.reward(g),l=lv(),b=s.best[g.lv];let rec=0;
+ s.games++;s.played[g.lv]++;if(g.over==1){const t=Math.max(1,Math.round(g.t));s.wins++;s.won[g.lv]++;rec=b&&t<b?1:0;if(!b||t<b)s.best[g.lv]=t;if(!S.times[g.lv]||t<S.times[g.lv])S.times[g.lv]=t;S.bw++;S.streak++;S.bs=Math.max(S.bs,S.streak)}else S.streak=0;
+ S.G={...g,paid:1,rec};S.coins+=r.coins;S.xp+=r.xp;save();hud();if(lv()>l)toast('Level '+lv())}
+function did(r,kind,from){if(!r)return;sync();S.G={...r.g,t:S.G.t};
+ if(kind=='flag'){hap(12);if(r.g.s[from])animate('flag',[from],from,0,0,220);else an.delete(from)}else{hap(6);animate('open',r.cells,from,14,420,190)}
+ if(S.G.over){run();settle();if(S.G.over==1){hap([20,40,20]);animate('win',S.G.m,from,28,700,420);confetti($('stage'),[hsl(SETS[S.set][2]),hsl(SETS[S.set][3]),'#6ee7b7','#fff'])}else{hap([60,30,90]);animate('mine',S.G.m.filter(i=>S.G.s[i]!==2),S.G.hit,34,900,260)}}
+ else save();state();paint()}
+function begin(i){const end=performance.now()+400,g=SW.lay(S.G,i,()=>performance.now()<end);if(S.G.fair&&!g.fair)toast('This board may need a guess');S.G=g;numsOf=null;nums=SW.numbers(g.w,g.h,g.m);did(SW.open(g,i),'open',i);run()}
+/* what: 0 = as the button says, 1 = the other one (long press), 2 = flag (right click, F), 3 = open (Space) */
+function tap(i,what){const g=S.G;if(i<0||g.over||sheetOpen())return;if(!g.m){if(what!=2)begin(i);return}
+ if(g.s[i]===1){if(what!=2)did(SW.chord(g,i),'open',i);return}
+ const f=what==2||(what<2&&!!S.mode!==(what==1));if(f)did(SW.flag(g,i),'flag',i);else if(g.s[i]===2&&what==1)return;else did(SW.open(g,i),'open',i)}
+function fresh_(){t0=0;an.clear();held=cur_=-1;S.v=null;S.G=SW.create(S.lv,newSeed(),S.cfg.fair);save();measure();state()}
+let sureT=0;const calm=()=>{clearTimeout(sureT);$('new').lastChild.textContent='New'};
+function renew(){if(S.G.over)return fresh_();if(!S.G.m)return;const l=$('new').lastChild;if(l.textContent!='Sure?'){l.textContent='Sure?';clearTimeout(sureT);sureT=setTimeout(calm,2500);return}
+ calm();kit.roll();S.st.games++;S.st.played[S.G.lv]++;S.streak=0;fresh_()}
+$('new').onclick=renew;$('zend').onclick=e=>{if(e.target.closest('[data-new]'))renew()};
+const flip=()=>{S.mode=S.mode?0:1;save();state();hap(8)};$('mode').onclick=flip;
+const level=i=>{if(S.G.m||i==S.lv)return;S.lv=i;fresh_()};$('zlev').onclick=e=>{const b=e.target.closest('[data-lv]');if(b)level(+b.dataset.lv)};
+/* a clicked button must not keep the Space key */
+document.addEventListener('click',e=>{if(e.detail&&document.activeElement&&!sheetOpen())document.activeElement.blur()});
+/* touch and mouse: tap, hold to flag, drag to move, two fingers to zoom. Two quick thumbs still count as two taps. */
+(()=>{const st=$('stage'),P=new Map();let pinch=null;const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ const spread=()=>{const[a,b]=[...P.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+ const lift=p=>{clearTimeout(p.h);if(held===p.i)held=-1;paint()};
+ st.addEventListener('contextmenu',e=>e.preventDefault());
+ st.addEventListener('pointerdown',e=>{if(P.size>1)return;const[x,y]=at(e),i=cellAt(x,y);cur_=-1;
+  if(e.pointerType=='mouse'&&e.button==2){tap(i,2);return}if(e.pointerType=='mouse'&&e.button==1)e.preventDefault();
+  const p={x,y,x0:x,y0:y,i,gone:false,h:0};P.set(e.pointerId,p);try{st.setPointerCapture(e.pointerId)}catch(_){}
+  if(!S.G.over&&i>=0&&S.G.s[i]!==2)held=i;paint();
+  if(e.pointerType!='mouse')p.h=setTimeout(()=>{if(p.gone||P.size>1)return;if(!S.G.m)return;p.gone=true;lift(p);tap(i,S.G.s[i]===1?0:1)},360)});
+ st.addEventListener('pointermove',e=>{const p=P.get(e.pointerId),[x,y]=at(e);if(!p){if(e.pointerType=='mouse'){const i=cellAt(x,y);if(i!==hover){hover=i;paint()}}return}
+  const dx=x-p.x,dy=y-p.y;p.x=x;p.y=y;if(!p.drag&&Math.hypot(x-p.x0,y-p.y0)<(e.pointerType=='mouse'?6:10))return;
+  if(!p.drag){p.drag=true;if(!p.gone||P.size>1){p.gone=true}lift(p);if(P.size<2){ox+=x-p.x0-dx;oy+=y-p.y0-dy}}
+  if(P.size==2){for(const q of P.values()){q.gone=true;lift(q)}const n=spread();if(pinch){ox+=n.x-pinch.x;oy+=n.y-pinch.y;zoom(n.d/pinch.d,n.x,n.y)}pinch=n}
+  else if(roomy()){ox+=dx;oy+=dy;clamp();keepView();paint()}});
+ const end=(e,ok)=>{const p=P.get(e.pointerId);if(!p)return;P.delete(e.pointerId);if(pinch){pinch=null;for(const q of P.values())q.drag=true}lift(p);if(ok&&!p.gone)tap(p.i,0);else if(p.gone&&S.v)store()};
+ st.addEventListener('pointerup',e=>end(e,true));st.addEventListener('pointercancel',e=>end(e,false));st.addEventListener('pointerleave',()=>{if(hover>=0){hover=-1;paint()}});
+ let wt=0;st.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=at(e);if(e.ctrlKey||e.metaKey)zoom(Math.exp(-e.deltaY*.01),x,y);else if(roomy()){ox-=e.shiftKey?e.deltaY:e.deltaX;oy-=e.shiftKey?0:e.deltaY;clamp();keepView();paint()}else return;clearTimeout(wt);wt=setTimeout(store,400)},{passive:false})})();
+const ARROW={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+function move(dx,dy){let c,q;if(cur_<0){c=cols>>1;q=rows>>1}else{[c,q]=pos(cur_);c=Math.max(0,Math.min(cols-1,c+dx));q=Math.max(0,Math.min(rows-1,q+dy))}cur_=idx(c,q);
+ if(roomy()){const x=ox+c*cs,y=oy+q*cs,m=cs;if(x<m)ox+=m-x;if(x+cs>W-m)ox-=x+cs-W+m;if(y<m)oy+=m-y;if(y+cs>H-m)oy-=y+cs-H+m;clamp();keepView()}say(c,q);paint()}
+const say=(c,q)=>{const s=S.G.s[cur_];$('live').textContent='Row '+(q+1)+', column '+(c+1)+', '+(s===1?nums[cur_]||'empty':s===2?'flag':'closed')};
+addEventListener('keydown',e=>{if(sheetOpen()||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.length==1?e.key.toLowerCase():e.key,a=ARROW[k],btn=e.target.closest&&e.target.closest('button');
+ if(a){e.preventDefault();move(...a)}else if((k==' '||k=='Enter')&&!btn){e.preventDefault();if(e.repeat)return;if(S.G.over)renew();else if(cur_<0)move(0,0);else{tap(cur_,3);if(cur_>=0)say(...pos(cur_))}}
+ else if(e.repeat)return;else if(k=='f'&&cur_>=0){tap(cur_,2);say(...pos(cur_))}else if(k=='m'&&S.G.m&&!S.G.over)flip();else if(k=='n')renew();else if(k=='1'||k=='2'||k=='3')level(k-1);else if(k=='+'||k=='=')zoom(1.2,W/2,H/2);else if(k=='-')zoom(1/1.2,W/2,H/2)});
+window.__suspend=()=>{calm();pause();away=true};window.__resume=()=>{away=false;run()};
+const kitSave=window.__save;window.__save=()=>{sync();return kitSave()};
+if(!S.G)S.G=SW.create(S.lv,newSeed(),S.cfg.fair);else if(S.G.over)settle();
+save();new ResizeObserver(measure).observe($('stage'));measure();state();run();kit.ready();
+</script>
+</body>
+</html>

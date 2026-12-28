@@ -1,6 +1,6 @@
 // Starts a throwaway server, opens every game on phone and desktop sizes (side by side), fails on any page error.
 const { chromium } = require('playwright'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const root = path.join(__dirname, '..'), PORT = 3999;
+const root = path.join(__dirname, '..'), PORT = +process.env.SMOKE_PORT || 3999; // another port lets two worktrees test at once
 let fail = 0, ips = 0;
 const check = (ok, what) => { if (!ok) fail++; console.log(what, ok ? 'ok' : 'FAILED'); };
 async function open(b, w, h, touch) {
@@ -12,7 +12,7 @@ async function open(b, w, h, touch) {
 const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
 const LAPTOP = [1280, 620]; // short window, only the games are checked
 // Inside a running game: full width on tablet and desktop, a phone-width column otherwise; buttons and text on screen and not on top of each other; the menu opens and closes.
-const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'] };
+const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'] };
 // waits until nothing with an end is still moving (endless idle animations don't count)
 const still = f => f.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { polling: 100, timeout: 15000 });
 async function fits(p, id, w, h) {
@@ -180,6 +180,46 @@ async function twofold(b, part) {
   }
   await p.context().close();
 }
+// Sweep in the browser: taps, holds, number taps, moving and zooming, the clock, reloads, paying once, keys.
+const SW = require('../src/games/sweep.engine.js');
+async function sweep(b, part) {
+  const touch = part === 0, p = await open(b, 412, 892, touch), S = `JSON.parse(localStorage.getItem('sweep-1'))`, G = () => p.evaluate(S + '.G'), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), cells = g => [g.m, g.s, g.over];
+  const enter = async () => { await p.evaluate(`openGame('sweep')`); await p.waitForFunction('loaded.sweep && !deckBusy'); return p.frames().at(-1); }, back = async () => { await p.reload(); await p.waitForTimeout(500); return enter(); };
+  const at = (f, i) => f.evaluate(i => { const [c, r] = pos(i), q = cv.getBoundingClientRect(); return [q.left + ox + (c + .5) * cs, q.top + oy + (r + .5) * cs]; }, i), money = () => p.evaluate(`[${S}.coins, ${S}.xp, ${S}.st.games]`);
+  let f = await enter(); const start = await money(), cdp = await p.context().newCDPSession(p);
+  const touchTo = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  if (part === 0) {
+    const tap = async i => p.touchscreen.tap(...await at(f, i)), hold = async i => { const a = await at(f, i); await touchTo('touchStart', [a]); await p.waitForTimeout(480); await touchTo('touchEnd', []); };
+    await tap(40); let g = await G(); check(g.m.length === 10 && g.fair === 1 && g.s[40] === 1 && g.s.filter(x => x === 1).length > 8, 'sweep first tap opens an area');
+    // flag every mine around a number, then tap the number
+    const v = SW.numbers(9, 9, g.m), nb = SW.around(9, 9), num = g.s.findIndex((x, i) => x === 1 && v[i] > 0 && nb[i].some(j => !g.s[j] && !g.m.includes(j)));
+    if (num >= 0) { for (const j of nb[num]) if (g.m.includes(j)) { await hold(j); } g = await G(); const ok = nb[num].every(j => g.s[j] === (g.m.includes(j) ? 2 : g.s[j])); await tap(num); g = await G(); check(ok && nb[num].every(j => g.s[j] === (g.m.includes(j) ? 2 : 1)), 'sweep hold flags, a number opens the rest'); }
+    else check(true, 'sweep hold flags, a number opens the rest');
+    if (!g.over) { await f.click('#mode'); const m = g.m.find(i => g.s[i] === 0), sh = g.s.findIndex((x, i) => !x && !g.m.includes(i)); if (m >= 0) { await tap(m); g = await G(); check(g.s[m] === 2 && !g.over, 'sweep flag button'); await tap(m); } await f.click('#mode'); }
+    await p.waitForTimeout(1200); g = await G(); f = await back(); check(eq(cells(await G()), cells(g)), 'sweep resumes after a reload');
+    // a hard board: bigger than the phone, so it moves and zooms, and a drag opens nothing
+    await f.evaluate(() => { S.lv = 2; fresh_(); }); const view = () => f.evaluate('[ox, oy, cs, cols, rows]'); let a = await view(); check(a[2] >= 32 && a[3] === 16 && a[4] === 30, 'sweep hard board stands upright with cells of 32px');
+    await touchTo('touchStart', [[200, 450]]); for (let i = 1; i < 9; i++) await touchTo('touchMove', [[200 - i * 9, 450 - i * 12]]); await touchTo('touchEnd', []); let z = await view(); check(z[0] < a[0] - 40 && z[1] < a[1] - 60 && (await G()).m === null, 'sweep drag moves the board');
+    await touchTo('touchStart', [[120, 400], [300, 500]]); for (let i = 1; i < 9; i++) await touchTo('touchMove', [[120 + i * 8, 400 + i * 4], [300 - i * 8, 500 - i * 4]]); await touchTo('touchEnd', []); a = await view(); check(a[2] < z[2] * .75 && (await G()).m === null, 'sweep pinch zooms');
+    await p.waitForTimeout(100); const keep = await view(); await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy'); f = await back(); check(eq((await view()).map(Math.round), keep.map(Math.round)), 'sweep keeps the view');
+    await tap(await f.evaluate('cellAt(W/2,H/2)')); g = await G(); await p.setViewportSize({ width: 892, height: 660 }); await p.waitForTimeout(400); check(eq((await view()).slice(3), [30, 16]) && eq(cells(await G()), cells(g)), 'sweep turns with the screen, same board');
+  } else {
+    // keys only, no click first
+    await p.keyboard.press('Space'); await p.keyboard.press('Space'); let g = await G(); check(g.m && g.s[40] === 1, 'sweep plays with the keyboard'); 
+    await p.waitForTimeout(1300); await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy'); const t1 = (await G()).t; await p.waitForTimeout(4000); await enter(); await p.waitForTimeout(100); await f.evaluate('sync();store()'); const t2 = (await G()).t; check(t1 > 1000 && t2 >= t1 && t2 - t1 < 3000, 'sweep clock stops while away');
+    await p.waitForTimeout(700); f = await back(); await f.evaluate('sync();store()'); const t3 = (await G()).t; check(t3 >= t2 + 600 && t3 < t2 + 2500, 'sweep clock goes on after a reload');
+    // right click flags, then clear the board
+    g = await G(); if (!g.over) { const m = g.m[0]; await p.mouse.click(...await at(f, m), { button: 'right' }); check((await G()).s[m] === 2, 'sweep right click flags'); }
+    for (let i = 0; i < 81; i++) { g = await G(); if (g.over) break; if (!g.s[i] && !g.m.includes(i)) await p.mouse.click(...await at(f, i)); }
+    g = await G(); const r = SW.reward(g), after = await money(); check(g.over === 1 && g.paid === 1 && eq(after, [start[0] + r.coins, start[1] + r.xp, 1]) && r.xp > 0, 'sweep pays a win' + (g.over === 1 ? '' : ' [over ' + g.over + ', hit ' + g.hit + ', still shut ' + g.s.map((x, i) => x || g.m.includes(i) ? -1 : i).filter(i => i >= 0) + ', flags ' + g.s.map((x, i) => x === 2 ? i : -1).filter(i => i >= 0) + ', mines ' + g.m + ']'));
+    f = await back(); f = await back(); await p.waitForTimeout(300); check(eq(await money(), after), 'sweep pays once, also after reloads');
+    await p.waitForFunction('P.games.sweep && P.games.sweep.times && P.games.sweep.times[0] > 0'); const lb = await p.evaluate(`push().then(() => fetchLB('sweep'))`), me = lb.rows.find(r => r.me); check(me && me.best === 1 && me.streak === 1 && me.times[0] === await p.evaluate(S + '.st.best[0]') && await p.evaluate(r => lbSub('sweep', r).includes('1 win · Easy 0:'), me), 'sweep leaderboard has wins and best time');
+    await f.click('[data-new]'); g = await G(); check(!g.m && !g.over, 'sweep new board');
+    await p.keyboard.press('Space'); await p.keyboard.press('Space'); await p.keyboard.press('n'); await p.keyboard.press('n'); check(eq((await money()).slice(0, 2), after.slice(0, 2)) && await p.evaluate(S + '.streak') === 0 && (await G()).m === null, 'sweep dropped board pays nothing and ends the streak');
+    await p.keyboard.press('Space'); await p.keyboard.press('Space'); g = await G(); if (!g.over) { await p.mouse.click(...await at(f, g.m[4])); g = await G(); check(g.over === 2 && g.hit === g.m[4], 'sweep a mine ends the board'); const m = await money(); f = await back(); check(eq(await money(), m) && eq(cells(await G()), cells(g)), 'sweep lost board stays as it was'); }
+  }
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -190,7 +230,7 @@ async function twofold(b, part) {
     // node test/smoke.js twofold: only the groups with that in their name
     const only = process.argv[2] || '', sz = (n, f, list) => list.map(s => [n + ' ' + s.join('x'), () => f(b, ...s)]), jobs = [
       ...sz('games', games, SIZES.concat([LAPTOP])), ...sz('home', home, SIZES), ['unload', () => unload(b)], ['safe-top', () => safeTop(b, 412, 892)],
-      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
+      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
     if (!jobs.length) throw Error('no test group called ' + only);
     await Promise.all(jobs.map(([n, f]) => f().catch(e => { fail++; console.log(n + ' stopped: ' + e.message.split('\n')[0] + ' FAILED'); })));
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }

@@ -95,6 +95,11 @@ function gear() {
   const s = rounded(p, .1), h = new THREE.Path(); h.absarc(0, 0, .56, 0, PI * 2, true); s.holes.push(h);
   const g = group(puff(s, .7, .16, plastic('#a9b4d6'))), r = lathe([[.5, -.2], [.74, -.2, .06], [.74, .2, .1], [.5, .2, .06], [.5, -.2]], plastic(C.violet), 96); r.rotation.x = PI / 2; r.position.z = .3; g.add(r); return g;
 }
+function mineBall(r) {
+  const g = group(ball(r, plastic('#3b3560', { roughness: .3 }), 0, 0, 0)), horn = metal(C.coral);
+  for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [.62, .62, .48], [-.62, .62, .48], [.62, -.62, .48], [-.62, -.62, .48], [0, 0, 1]]) { const v = new THREE.Vector3(x, y, z).normalize(), m = mesh(new THREE.CapsuleGeometry(r * .17, r * .34, 8, 24), horn); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); m.position.copy(v.multiplyScalar(r * 1.05)); g.add(m); }
+  return g;
+}
 const tile = (x, y, c, t, tc = '#fff', z = 0) => { const g = group(box(.92, .92, .42, .17, plastic(c))); if (t) g.add(at(text(t, .5, .05, plastic(tc)), 0, 0, .21)); g.position.set(x, y, z); return g; };
 
 /* ---------- the objects ---------- */
@@ -179,6 +184,16 @@ export const ICONS = {
   board() {
     const g = group(box(3.5, 3.5, .4, .19, plastic('#0f6b55'), 0, 0, -.28)), v = ['5', '3', '', '', '7', '1', '8', '', '2'];
     v.forEach((t, i) => g.add(tile((i % 3 - 1) * 1.06, (1 - (i / 3 | 0)) * 1.06, t === '7' ? C.gold : t ? C.cream : '#1f9c7c', t, t === '7' ? '#fff' : '#17604d'))); return g;
+  },
+  // a toy sea mine: dark ball, blunt horns
+  mine: () => mineBall(1.25),
+  // a corner of the field: closed ground, two numbers, a flag and what hides below
+  sweep() {
+    const g = group(box(3.5, 3.5, .4, .19, plastic('#3a1d1a'), 0, 0, -.28)), sand = ['#f7b267', '#f49a62', '#ee835f', '#e06d60'];
+    ['', '', 'f', '1', '2', '', 'm', '1', ''].forEach((t, i) => { const c = i % 3, r = i / 3 | 0, x = (c - 1) * 1.06, y = (1 - r) * 1.06, open = t && t !== 'f';
+      g.add(open ? tile(x, y, '#57302b', t === 'm' ? '' : t, t === '1' ? '#8fd0ff' : '#86ecb4', -.12) : tile(x, y, sand[Math.min(3, c + r)], '')); });
+    const pole = mesh(new THREE.CylinderGeometry(.07, .07, 1.15, 20), plastic(C.cream), .92, 1.35, .5), flag = at(puff(rounded([[0, .36], [.82, 0], [0, -.36]], .1), .18, .07, plastic(C.mint)), .95, 1.6, .5);
+    g.add(pole, flag, at(mineBall(.44), -1.06, -1.06, .42)); return g;
   },
   // two sheets of card folding into one another, a corner turned over on each
   twofold() {

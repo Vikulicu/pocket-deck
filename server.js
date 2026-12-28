@@ -5,7 +5,7 @@
 // Note: scores are reported by the game itself, so the leaderboard is trust-based (fine for friends).
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = process.env.PORT || 3301, DIR = path.join(__dirname, 'data'), MAX = 300000, CAP = 2000;
-const PRIZES = { riffle: [50000, 25000, 15000, 10000, 5000], kicker: [25000, 15000, 10000, 6000, 3000], nona: [25000, 15000, 10000, 6000, 3000], radix: [10000, 6000, 4000, 2500, 1500], twofold: [10000, 6000, 4000, 2500, 1500] };
+const PRIZES = { riffle: [50000, 25000, 15000, 10000, 5000], kicker: [25000, 15000, 10000, 6000, 3000], nona: [25000, 15000, 10000, 6000, 3000], radix: [10000, 6000, 4000, 2500, 1500], twofold: [10000, 6000, 4000, 2500, 1500], sweep: [10000, 6000, 4000, 2500, 1500] };
 const GAMES = Object.keys(PRIZES), isGame = g => GAMES.includes(g);
 fs.mkdirSync(DIR, { recursive: true });
 
@@ -88,7 +88,7 @@ function reg(id, o) {
   const old = idx.get(id);
   if (old && old.name && names.get(old.name.toLowerCase()) === id) names.delete(old.name.toLowerCase());
   const e = { name: String(o.name || 'Player'), av: String(o.av || '').slice(0, 40), games: {}, claimed: o.claimed || {} };
-  for (const g of GAMES) { const s = o.games && o.games[g]; if (s) e.games[g] = { xp: num(s.xp, 1e7), streak: num(s.streak, 9999), best: num(s.best, 1e12), top: num(s.top, 1e9), season: String(s.season || '') }; }
+  for (const g of GAMES) { const s = o.games && o.games[g]; if (s) e.games[g] = { xp: num(s.xp, 1e7), streak: num(s.streak, 9999), best: num(s.best, 1e12), top: num(s.top, 1e9), times: Array.isArray(s.times) ? [0, 1, 2].map(i => num(s.times[i], 1e9)) : undefined, season: String(s.season || '') }; }
   idx.set(id, e); names.set(e.name.toLowerCase(), id);
 }
 for (const f of fs.readdirSync(DIR)) {
@@ -118,7 +118,7 @@ function put(id, o) {
 
 const ranked = (g, season) => [...idx.entries()].map(([id, e]) => [id, e, e.games[g]]).filter(x => x[2] && x[2].season === season && x[2].xp > 0).sort((a, b) => b[2].xp - a[2].xp || b[2].best - a[2].best);
 function lb(g, id) {
-  const arr = ranked(g, mkey()), row = ([k, e, s], i) => ({ rank: i + 1, name: e.name, av: e.av, xp: s.xp, streak: s.streak, best: s.best, top: s.top, me: k === id });
+  const arr = ranked(g, mkey()), row = ([k, e, s], i) => ({ rank: i + 1, name: e.name, av: e.av, xp: s.xp, streak: s.streak, best: s.best, top: s.top, times: s.times, me: k === id });
   const pos = arr.findIndex(x => x[0] === id);
   return { game: g, season: mkey(), rows: arr.slice(0, 25).map(row), me: pos >= 25 ? row(arr[pos], pos) : null, prizes: PRIZES[g] };
 }
