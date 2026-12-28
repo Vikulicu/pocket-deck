@@ -971,6 +971,7 @@ window.PB=(function(){
   if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
+  else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
@@ -1805,6 +1806,7 @@ window.PB=(function(){
     runToken++;
     const token = runToken;
     mode = 'playing';
+    if (state.run) { state.run = null; saveState(); }
     score = 0;
     streak = 0;
     events = [];
@@ -1847,6 +1849,8 @@ window.PB=(function(){
       elStageWord.textContent = 'Paused';
       setPanelState('paused');
       updateMidMeta();
+      state.run = { score, streak, events, typed, problem: currentProblem, err: hadErrorOnCurrent, left: remainingMs };
+      saveState();
     } else if (mode === 'paused') {
       mode = 'playing';
       timerEndPerf = performance.now() + remainingMs;
@@ -1857,6 +1861,23 @@ window.PB=(function(){
       updateMidMeta();
       startTimer(runToken);
     }
+  }
+
+  // A paused run is kept in the save, so it survives the game being unloaded or reloaded.
+  function restoreRun() {
+    const r = state.run;
+    if (!r || !r.problem || !Array.isArray(r.events) || !(r.left > 0)) return;
+    mode = 'paused';
+    ({ score, streak, events, typed, problem: currentProblem, err: hadErrorOnCurrent, left: remainingMs } = r);
+    elScore.textContent = fmt(score);
+    elScore.classList.remove('muted');
+    renderEquationDom(elEqLive, currentProblem, typed, false);
+    elStageWord.textContent = 'Paused';
+    const signBtn = elKeypad.querySelector('.key-sign');
+    if (signBtn) signBtn.classList.toggle('active', typed.startsWith('-'));
+    setPanelState('paused');
+    updateMidMeta();
+    updateRingTimer(remainingMs / 1000, state.config.duration);
   }
 
   function goIdle() {
@@ -1880,6 +1901,7 @@ window.PB=(function(){
     runToken++;
     stopTimer();
     mode = 'results';
+    state.run = null;
     const stats = computeRunStats(events, state.config.duration);
     const sig = configSig(state.config);
     const prevBest = state.bestByConfig[sig] || 0;
@@ -2627,8 +2649,10 @@ function radixLb(d) {
 
   window.__safe = () => { if (activeSheet === 'settings') renderSheet('settings', true); };
   window.__suspend = () => { if (mode === 'playing') togglePause(); };
+  window.__save = () => { saveState(); return localStorage.getItem(STORAGE_KEY) === JSON.stringify(state); };
   window.__prize = d => { state.progression.coins += d.coins; saveState(); showToast(`Last month #${d.place} · +${fmt(d.coins)} coins`); PB.prizeDone(d); };
   init();
+  restoreRun();
   repStats();
   PB.hello();
   state.profile.unlockedAvatars.forEach(id => PB.unlock('radix:' + id));

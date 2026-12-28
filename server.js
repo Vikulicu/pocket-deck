@@ -1,4 +1,4 @@
-// Parlor server (Riffle, Kicker, Nona, Radix) (no dependencies). Stores one small JSON file per profile code in ./data
+// Pocket Deck server (Riffle, Kicker, Nona, Radix) (no dependencies). Stores one small JSON file per profile code in ./data
 // and keeps an in-memory index for the monthly XP leaderboard, unique usernames and month-end prizes.
 // Deploy:  put server.js + parlor.html in /var/www/riffle, then:  PORT=3301 pm2 restart riffle --update-env
 // nginx proxies riffle.voicu.fun -> 127.0.0.1:3301 (with X-Forwarded-For).
@@ -187,4 +187,4 @@ http.createServer((req, res) => {
   if (p === '/' || p === '/index.html')
     return fs.readFile(path.join(__dirname, 'parlor.html'), (e, b) => e ? send(res, 404, 'not found', 'text/plain') : send(res, 200, b, 'text/html; charset=utf-8'));
   send(res, 404, 'not found', 'text/plain');
-}).listen(PORT, '127.0.0.1', () => console.log('parlor on ' + PORT));
+}).listen(PORT, '127.0.0.1', () => console.log('pocket deck on ' + PORT));

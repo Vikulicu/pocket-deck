@@ -229,6 +229,7 @@ window.PB=(function(){
   if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
+  else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
@@ -343,22 +344,34 @@ function renderChips(){
  cpos=i;lay()}
 function setIdx(i){i=Math.max(0,Math.min(L.length-1,i));if(L[i][0]!=sel)hap(6);sel=L[i][0];cpos=i;lay()}
 function showBet(){roll();clearTable();st='bet';hud();setMid('<div class="big">Place<br>your bet</div>');view('bet');renderChips();$('pause').hidden=!auto;$('hint').textContent=auto?'Auto dealing':'Hold to auto deal';if(auto)setTimeout(()=>{if(st=='bet'&&auto)round()},700)}
+/* The hand in play is saved at every decision with its shoe, so a reload deals the very same cards. "act" is a decision already
+   taken: it is replayed, never offered again. "paid" is what left the balance so far. */
+const enc=a=>a.map(c=>c.r+c.s).join(' '),dec=s=>s?s.split(' ').map(x=>({r:x.slice(0,-1),s:x.slice(-1)})):[];
+function keep(){S.hand={bet,shoe:enc(shoe),dh:enc(dh),hi,paid:hands.reduce((t,h)=>t+h.b,0),hands:hands.map(h=>({c:enc(h.c),b:h.b,auto:h.auto?1:0,bust:h.bust?1:0}))};save()}
+function restoreHand(){const h=S.hand;shoe=dec(h.shoe);bet=sel=h.bet;L=list();$('pause').hidden=true;
+ if(h.deal){st='deal';hud();return deal()}
+ const put=(box,a,hid)=>{a.forEach((c,i)=>{const e=document.createElement('div');e.className='card'+(hid&&i==1?' hid':'');e._j=(Math.random()-.5)*1.6;e.innerHTML='<div class="in"><div class="ft"></div><div class="bkf"></div></div>';face(e,c);$(box).appendChild(e)});fan($(box),hid)};
+ S.bal+=h.paid-h.hands.reduce((t,x)=>t+x.b,0);
+ hands=h.hands.map((x,i)=>({c:dec(x.c),b:x.b,auto:x.auto,bust:x.bust,box:i?'pc2':'pc',tot:i?'pt2':'pt'}));hi=h.hi;ph=hands[hi].c;dh=dec(h.dh);
+ setMid('');view('play');$('hb2').hidden=hands.length<2;$('pw').classList.toggle('sp',hands.length>1);
+ put('dc',dh,true);hands.forEach(x=>put(x.box,x.c));hl();tots();hud();st='play';const a=h.act;acts();if(a)act(a)}
 async function round(){
  if(st!='bet')return;if(!L.length||!L.some(c=>c[0]==sel)){auto=false;renderChips();return}
- bet=sel;S.bal-=bet;save();hud();st='deal';if(shoe.length<52)newShoe();
+ if(shoe.length<52)newShoe();bet=sel;S.bal-=bet;S.hand={deal:1,bet,paid:bet,shoe:enc(shoe)};save();hud();st='deal';deal()}
+async function deal(){
  await clearTable();hands[0].b=bet;setMid('');view('deal');
  add('p');await wait(300);add('d');await wait(300);add('p');await wait(300);add('d',true);await wait(500);
  const pb=val(ph)==21,up=dh[0].r,peek=up=='A'||'10JQK'.includes(up),db=peek&&val(dh)==21;
  if(pb||db){await wait(300);await reveal();await wait(200);return settle(pb&&db?'push':pb?'bj':'lose')}
  st='play';acts();
 }
-function acts(){view('play');const h=hands[hi],two=h.c.length==2;$('dbl').classList.toggle('gone',!(two&&S.bal>=h.b));$('spl').classList.toggle('gone',!(hands.length==1&&two&&cv(h.c[0])==cv(h.c[1])&&S.bal>=h.b))}
+function acts(){keep();view('play');const h=hands[hi],two=h.c.length==2;$('dbl').classList.toggle('gone',!(two&&S.bal>=h.b));$('spl').classList.toggle('gone',!(hands.length==1&&two&&cv(h.c[0])==cv(h.c[1])&&S.bal>=h.b))}
 async function act(a){
- if(st!='play')return;st='busy';const h=hands[hi];
+ if(st!='play')return;st='busy';const h=hands[hi];if(S.hand){S.hand.act=a;save()}
  if(a=='stand')return endHand();
  if(a=='split'){
   const c2=h.c.pop(),e=$('pc').children[1];
-  S.bal-=h.b;save();hud();
+  S.bal-=h.b;if(S.hand)S.hand.paid+=h.b;save();hud();
   hands.push({c:[c2],b:h.b,box:'pc2',tot:'pt2'});$('hb2').hidden=false;$('pw').classList.add('sp');$('pc2').appendChild(e);hl();
   requestAnimationFrame(()=>{fan($('pc'));fan($('pc2'));tots()});
   await wait(400);
@@ -368,7 +381,7 @@ async function act(a){
   if(c2.r=='A'){hands.forEach(x=>x.auto=1);return endHand()}
   if(val(ph)==21)return endHand();
   st='play';acts();return}
- if(a=='dbl'){S.bal-=h.b;h.b*=2;if(hands.length==1)bet=h.b;save();hud()}
+ if(a=='dbl'){S.bal-=h.b;if(S.hand)S.hand.paid+=h.b;h.b*=2;if(hands.length==1)bet=h.b;save();hud()}
  add('p');await wait(550);const v=val(ph);
  if(v>21){h.bust=1;await wait(250);return endHand()}
  if(v==21||a=='dbl')return endHand();
@@ -395,7 +408,7 @@ async function settle(res,ov){
  else if(res=='win'){prof=bet;S.bal+=bet*2}else if(res=='bj'){prof=bet*m;S.bal+=bet+bet*m}else if(res=='push')S.bal+=bet;
  const win=res=='win'||res=='bj';
  if(win){S.streak++;if(S.streak>(S.bs||0))S.bs=S.streak;if(prof>(S.bw||0))S.bw=prof;xp=Math.max(1,Math.round(stake/20))*(res=='bj'?3:1)}else if(res=='lose')S.streak=0;
- const before=lv();S.xp+=xp;if(win&&S.streak%3==0){bonus=10;S.xp+=bonus}
+ S.hand=null;const before=lv();S.xp+=xp;if(win&&S.streak%3==0){bonus=10;S.xp+=bonus}
  save();hud();if(win)hap([20,40,20]);
  const msg={win:'Win!',bj:'Blackjack!',lose:'Lose!',push:'Push!'}[res];
  setMid('<div class="big">'+msg+'</div>'+(win?'<div class="rew"><span><i class="coin"></i>'+fmt(prof)+'</span><span class="xp">'+XPI+xp+'</span></div>':''));
@@ -579,9 +592,10 @@ addEventListener('resize',()=>{fan($('pc'));fan($('dc'),true)});
  const end=e=>{if(!on)return;on=false;const v=dy/Math.max(1,e.timeStamp-t0);if(dy>sh.offsetHeight*.3||v>.6)closeSheet();else{sh.style.transition='transform .3s cubic-bezier(.2,1,.3,1)';sh.style.transform='translateY(0)';s.style.transition='opacity .3s';s.style.opacity='1'}};
  sh.addEventListener('pointerup',end);sh.addEventListener('pointercancel',end)})();
 window.__prize=d=>{S.bal+=d.coins;save();hud();toast('Last month: #'+d.place+', +'+fmt(d.coins)+' coins');PB.prizeDone(d)};
+window.__save=()=>{save();return localStorage.getItem(K)===JSON.stringify(S)};
 window.__suspend=()=>{auto=false;$('pause').hidden=true};
 PB.on(()=>{if(cur=='prof'&&!$('sheet').hidden)go('prof')});
-newShoe();roll();apply();showBet();rep();PB.hello();S.own.av.forEach(i=>PB.unlock('riffle:'+i));
+newShoe();roll();apply();if(S.hand){const b=S.bal+S.hand.paid;try{restoreHand()}catch(e){S.bal=b;S.hand=null;save();showBet()}}else showBet();rep();PB.hello();S.own.av.forEach(i=>PB.unlock('riffle:'+i));
 </script>
 </body>
 </html>

@@ -1,6 +1,8 @@
-# Parlor
+# Pocket Deck
 
-One mobile-first web app holding several games (Riffle = blackjack, Kicker = poker, Nona = sudoku, Radix = mental math) behind a card-deck home screen. Live at https://riffle.voicu.fun.
+(Called Parlor before. `parlor.html`, the `parlor-v1` key and the bridge message tag `p:'parlor'` keep the old name so saves and deploys don't break.)
+
+One mobile-first web app holding several games (Nona = sudoku, Radix = mental math, Riffle = blackjack, Kicker = poker) behind a card-deck home screen. Live at https://riffle.voicu.fun.
 
 ## Layout
 - `src/shell.html`: home deck, shared profile, avatars picker, leaderboards, account, sync, game host.
@@ -12,18 +14,19 @@ One mobile-first web app holding several games (Riffle = blackjack, Kicker = pok
 - `server.js`: no dependencies. Serves `parlor.html`, stores one JSON per profile in `data/`, accounts, per-game leaderboards, month-end prizes. Port 3301.
 
 ## Commands
-- `npm install && npx playwright install chromium` once, then `npm test` (build, poker rules and 10,000 simulated hands, every game at three sizes, camera inset, Kicker reloads).
+- `npm install && npx playwright install chromium` once, then `npm test` (build, then `test/all.js` runs in parallel: poker rules and 10,000 simulated hands; every game and the home screen with ten games at 360x640, 412x892, 768x1024, 1024x768 and 1440x810; camera inset; unloading; Kicker and Riffle reloads).
 - `node tools/render-icons.js [name ...] [--sheet file.png]` after changing a model.
 - `node build.js` after any change in `src/`.
 
 ## Game <-> shell bridge (`window.PB`, top of every game file)
 Game to shell: `PB.hello()` (once ready), `PB.stats({xp,streak,best,season,level,coins})`, `PB.unlock(id)`, `PB.equip(id)`, `PB.openProfile()`, `PB.home()`, `PB.fullscreen()`, `PB.lb(cb)`, `PB.prizeDone(d)`.
 The shell also sends `{t:'safe',top,full}`: it measures the camera inset (env() is 0 inside iframes) and the bridge sets `--safe-top` on the game. Use `var(--safe-top,env(safe-area-inset-top,0px))` for anything near the top edge.
-Shell to game: `window.__suspend()`, `window.__resume()`, `window.__prize({month,place,coins})`, `PB.on(profile => ...)`.
+Shell to game: `window.__suspend()`, `window.__resume()`, `window.__prize({month,place,coins})`, `PB.on(profile => ...)`, `window.__save()`.
+Only three games stay loaded. Before the shell unloads the least recently used one it sends `save`; `window.__save()` must write the exact state (a hand or paused run included) and return false if it could not, which keeps the game loaded.
 
 ## Adding a game
 1. `src/games/<id>.html`, starting with a copy of the bridge script with `GAME` set to `<id>`.
-2. In `src/shell.html` add it to `SK` (localStorage key), `META`, `PRIZES`, `GN` and `art`. The avatar tabs also loop over `GN`, so handle a game with no avatars.
+2. In `src/shell.html` add it to `SK` (localStorage key), `META` (deck order: puzzles first, card games last), `PRIZES` and `art`. Names, tabs and the grid follow from `META`; a game without avatars gets no avatar tab.
 3. In `server.js` add it to `PRIZES`. Client and server prizes must match.
 
 ## Rules
@@ -34,6 +37,7 @@ Shell to game: `window.__suspend()`, `window.__resume()`, `window.__prize({month
 - Plain JS, no framework. Fake coins only, no purchases.
 
 ## Style
+Every screen works on phone, tablet and desktop. The home screen and sheets switch at 700px wide and 600px high (`WIDE` in the shell); phones keep the mobile layout.
 Black background, near-black curved bottom panel, big light type, system font, one gold accent and mint for selected. Motion eases out (`cubic-bezier(.2,1,.3,1)`), layout never jumps, cards flip in 3D and are swept off to the left, never faded. Short copy.
 
 ## Deploy (only when asked)

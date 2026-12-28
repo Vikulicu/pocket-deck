@@ -596,6 +596,7 @@ window.PB=(function(){
   if(d.t==='profile'){prof=d.profile;subs.forEach(f=>{try{f(prof)}catch(x){}})}
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
+  else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
@@ -2039,6 +2040,7 @@ if(state.game && state.game.board && state.game.board.length === 81 && !state.ga
 }
 window.__suspend = () => { window.__away = true; closeSheet(); if(phase === "playing") togglePause(); };
 window.__resume = () => { window.__away = false; };
+window.__save = () => { saveState(); return localStorage.getItem(SAVE_KEY) === JSON.stringify(state); };
 window.__prize = d => { recordCoinGain(d.coins); saveState(); updateTopBar(); toast(`Last month #${d.place} · +${fmtNum(d.coins)} coins`); PB.prizeDone(d); };
 PB.on(() => { updateTopBar(); if(currentSheet === "avatars") renderSheet("avatars"); });
 repStats(); PB.hello(); state.unlockedAvatars.forEach(id => PB.unlock("nona:" + id));

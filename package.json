@@ -1,10 +1,10 @@
 {
-  "name": "parlor",
+  "name": "pocket-deck",
   "private": true,
   "scripts": {
     "build": "node build.js",
     "start": "node server.js",
-    "test": "node build.js && node test/poker.js && node test/smoke.js"
+    "test": "node build.js && node test/all.js"
   },
   "devDependencies": {
     "@fontsource/nunito": "^6.0.0",

@@ -1,22 +1,23 @@
 // Starts a throwaway server, opens every game on phone and desktop sizes (side by side), fails on any page error.
 const { chromium } = require('playwright'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..'), PORT = 3999;
-let fail = 0;
+let fail = 0, ips = 0;
 const check = (ok, what) => { if (!ok) fail++; console.log(what, ok ? 'ok' : 'FAILED'); };
 async function open(b, w, h, touch) {
-  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await c.newPage();
+  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, extraHTTPHeaders: { 'X-Forwarded-For': '10.0.0.' + ++ips } }), p = await c.newPage();
   p.on('pageerror', e => { fail++; console.log('PAGE ERROR', w, e.message); });
   await p.goto('http://127.0.0.1:' + PORT); await p.waitForTimeout(900);
   return p;
 }
+const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
 async function games(b, w, h) {
-  const p = await open(b, w, h, false), ids = await p.evaluate('META.map(m=>m.id)');
+  const p = await open(b, w, h, false), ids = await p.evaluate('DECK.map(m=>m.id)');
   check(await p.evaluate('safe.top') === 0, w + 'x' + h + ' desktop keeps its top');
   for (let i = 0; i < ids.length; i++) {
     await p.evaluate(i => { pos = i; layout(); }, i); await p.waitForTimeout(600);
-    await p.click('#play'); await p.waitForTimeout(1500);
+    await p.click('#play'); await p.waitForFunction(id => active === id && !!loaded[id] && !deckBusy, ids[i]);
     check(await p.evaluate(id => active === id && !!loaded[id], ids[i]), w + 'x' + h + ' ' + ids[i]);
-    await p.evaluate('closeGame()'); await p.waitForTimeout(900);
+    await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy');
   }
   await p.context().close();
 }
@@ -56,6 +57,71 @@ async function kicker(b, hands, seat) {
   check(await p.evaluate(`${S}.coins`) === left && await p.evaluate(`${S}.T`) === null, 'kicker stack comes along when leaving');
   await p.context().close();
 }
+// The home screen with ten games (six made up): nothing cut off, and the slider, grid, favourites and last game work.
+async function home(b, w, h) {
+  const p = await open(b, w, h, w < 1100), tag = w + 'x' + h + ' home ';
+  await p.evaluate(() => { for (let i = 1; i < 7; i++) { const id = 'mock' + i; META.push({ id, name: 'Mock ' + i, sub: 'Test' }); GN[id] = 'Mock ' + i; PRIZES[id] = [5, 4, 3, 2, 1]; art[id] = art.nona; } buildDeck(); paintDeck(); layout(true); });
+  const inside = sel => p.evaluate(sel => [...document.querySelectorAll(sel)].every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }), sel);
+  const settle = () => p.waitForTimeout(700);
+  const gap = await p.evaluate(() => { const c = cards[cur()].getBoundingClientRect(), q = s => document.querySelector(s).getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(document.querySelector('.word')); const r = t.getBoundingClientRect(); return c.top >= q('.top').bottom - 1 && c.bottom <= q('#nav').top + 1 && r.left > q('#bprof').right && r.right < q('#blb').left; });
+  check(gap && await inside('.top button,.word,#nav button,#trk,#cta button'), tag + 'fits');
+  let ok = true; for (let i = 0; i < 10; i++) { await p.evaluate(i => { pos = i; layout(true); }, i); ok = await p.evaluate(() => { const r = cards[cur()].getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2).closest('.dc') === cards[cur()]; }) && ok; }
+  check(ok, tag + 'every card can be reached and is in front');
+  const t = await p.locator('#trk').boundingBox(); await p.mouse.click(t.x + 2, t.y + 22); const a = await p.evaluate('pos'); await p.mouse.move(t.x + 4, t.y + 22); await p.mouse.down(); await p.mouse.move(t.x + t.width - 2, t.y + 22, { steps: 5 }); await p.mouse.up();
+  check(a === 0 && await p.evaluate('pos') === 9, tag + 'slider');
+  await p.click('#bgrid'); await settle(); check(await p.locator('.gt').count() === 10, tag + 'grid shows all games');
+  await p.click('[data-fav=kicker]'); await p.click('[data-fav=mock3]'); await p.keyboard.press('Escape'); await settle();
+  check(await p.evaluate(`DECK.slice(0,3).map(m=>m.id).join() === 'kicker,mock3,nona' && cur() === 'mock6'`), tag + 'favourites go first');
+  for (const k of ['lb', 'prof']) {
+    await p.evaluate(k => { if (k === 'lb') { lbGame = 'mock6'; openLB(); } else openProfile(); }, k); await settle();
+    check(await p.evaluate(() => { const s = document.querySelector('.sbody'), t = document.querySelector('.tabs'), o = t.querySelector('.on').getBoundingClientRect(), r = t.getBoundingClientRect(); return s.scrollWidth <= s.clientWidth && o.left >= r.left - 1 && o.right <= r.right + 1; }), tag + k + ' sheet and chosen tab fit');
+    if (k === 'prof') check(await p.evaluate(`[...document.querySelectorAll('[data-tab]')].map(e=>e.dataset.tab).join() === 'nona,radix,riffle'`), tag + 'no avatar tab for games without avatars');
+    await p.keyboard.press('Escape'); await settle();
+  }
+  await p.reload(); await p.waitForTimeout(600); check(await p.evaluate(`DECK[0].id === 'kicker' && !P.fav.includes('riffle')`), tag + 'favourites survive a reload');
+  await p.click('#bgrid'); await settle(); await p.click('[data-open=radix]'); await p.waitForFunction('loaded.radix && !deckBusy'); await p.reload(); await p.waitForTimeout(600);
+  check(await p.evaluate(`cur() === 'radix' && Object.keys(frames).length === 0`), tag + 'opens on the last game, nothing loaded yet');
+  await p.context().close();
+}
+// Opening a fourth game unloads the oldest one; a paused Radix run and a Nona board come back as they were.
+async function unload(b) {
+  const p = await open(b, 412, 892, true), enter = async id => { await p.evaluate(id => openGame(id), id); await p.waitForFunction(id => loaded[id] && !deckBusy, id); return (await (await p.evaluateHandle(id => frames[id], id)).asElement().contentFrame()); };
+  const leave = async () => { await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy'); };
+  let f = await enter('radix'); await f.click('#startBtn'); await p.waitForTimeout(300);
+  await f.press('body', '9'); const eq = await f.locator('.eq-line:not(.clone) .eq-expr').first().textContent(); await leave();
+  const run = await p.evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('radix_quiet_dark_v1')).run)`);
+  f = await enter('nona'); await p.waitForTimeout(2500); await leave(); const board = await p.evaluate(`JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('nona_v2')).game, { elapsed: 0 }))`);
+  await enter('riffle'); await leave(); check(await p.evaluate('Object.keys(frames).length') === 3, 'three games stay loaded');
+  await enter('kicker'); await p.waitForFunction('Object.keys(frames).length === 3', null, { timeout: 8000 }); check(await p.evaluate('!frames.radix && !!frames.nona && !!frames.kicker'), 'the fourth unloads the oldest'); await leave();
+  f = await enter('radix'); check(await f.locator('.eq-line:not(.clone) .eq-expr').first().textContent() === eq && run === await p.evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('radix_quiet_dark_v1')).run)`) && run.length > 20, 'radix run is still there, paused');
+  await p.waitForFunction('!frames.nona', null, { timeout: 8000 }); await leave(); await enter('nona'); check(board === await p.evaluate(`JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('nona_v2')).game, { elapsed: 0 }))`), 'nona board is still there');
+  await p.context().close();
+}
+// Reloads Riffle at random moments of a hand: same cards, and the balance always adds up.
+async function riffle(b) {
+  const p = await open(b, 412, 892, true), S = `JSON.parse(localStorage.getItem('riffle-1'))`; let same = true, sums = true, hands = 0, reloads = 0;
+  const enter = async () => { await p.evaluate(`openGame('riffle')`); await p.waitForFunction('loaded.riffle && !deckBusy'); return p.frames().at(-1); };
+  const still = f => f.waitForFunction(`st === 'bet' || st === 'play'`, null, { timeout: 20000 }), shoe = () => p.evaluate(`(h => h && h.shoe)(${S}.hand)`), cards = f => f.evaluate('enc(dh) + "|" + hands.map(h => enc(h.c)).join("|")');
+  const back = async () => { reloads++; await p.reload(); await p.waitForTimeout(500); return enter(); };
+  let f = await enter();
+  for (const when of ['deal', 'play', 'hit', 'stand', 'dbl', 'split']) {
+    await still(f); const bal = await f.evaluate('S.bal');
+    // a fixed shoe: player 8 8, dealer 6 10, then small cards, so every decision is possible
+    await f.evaluate(() => { newShoe(); shoe.push(...dec('2♠ 3♠ 5♦ 4♣ 2♦ 3♥ 4♦ 2♣ T♠ 8♦ 6♣ 8♠'.replace('T', '10'))); round(); });
+    if (when === 'deal') { const s = await shoe(); await p.waitForTimeout(700); f = await back(); await still(f); same = same && (await cards(f)) === '6♣ 10♠|8♠ 8♦' && s.endsWith('8♠'); }
+    else {
+      await still(f); const c = await cards(f);
+      if (when === 'play') { f = await back(); await still(f); same = same && c === await cards(f); }
+      else { await f.evaluate(a => { act(a); }, when); await p.waitForTimeout(when === 'split' ? 600 : 200); f = await back(); await p.waitForTimeout(300); same = same && (await f.evaluate('enc(dh)')).startsWith('6♣ 10♠'); }
+    }
+    for (let i = 0; i < 12; i++) { await still(f); if (await f.evaluate('st') === 'bet') break; const o = await f.evaluate('S.bal + S.hand.hands.reduce((t, h) => t + h.b, 0)'); if (o !== bal) sums = false; await f.evaluate(`act('stand')`); await p.waitForTimeout(100); }
+    hands++; const end = await f.evaluate('S.bal'), d = Math.abs(end - bal), bet = await f.evaluate('sel');
+    if (await p.evaluate(`${S}.hand`) !== null || ![0, 1, 2].includes(d / bet)) sums = false;
+    f = await back(); await still(f); if (await f.evaluate('S.bal') !== end) sums = false;
+  }
+  check(same, 'riffle resumes the same hand after ' + reloads + ' reloads, ' + hands + ' hands'); check(sums, 'riffle pays every hand once');
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -63,7 +129,7 @@ async function kicker(b, hands, seat) {
   const b = await chromium.launch();
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    await Promise.all([games(b, 360, 640), games(b, 412, 892), games(b, 1440, 810), safeTop(b, 412, 892), kicker(b, 2, 0), kicker(b, 2, 1), kicker(b, 2, 2)]);
+    await Promise.all([...SIZES.map(s => games(b, ...s)), ...SIZES.map(s => home(b, ...s)), unload(b), riffle(b), safeTop(b, 412, 892), kicker(b, 2, 0), kicker(b, 2, 1), kicker(b, 2, 2)]);
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   console.log(fail ? fail + ' problem(s)' : 'all good'); process.exit(fail ? 1 : 0);
 })();
