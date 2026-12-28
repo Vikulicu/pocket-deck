@@ -5,7 +5,7 @@
 // Note: scores are reported by the game itself, so the leaderboard is trust-based (fine for friends).
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = process.env.PORT || 3301, DIR = path.join(__dirname, 'data'), MAX = 300000, CAP = 2000;
-const PRIZES = { riffle: [50000, 25000, 15000, 10000, 5000], kicker: [25000, 15000, 10000, 6000, 3000], nona: [25000, 15000, 10000, 6000, 3000], radix: [10000, 6000, 4000, 2500, 1500], twofold: [10000, 6000, 4000, 2500, 1500], sweep: [10000, 6000, 4000, 2500, 1500] };
+const PRIZES = { riffle: [50000, 25000, 15000, 10000, 5000], kicker: [25000, 15000, 10000, 6000, 3000], nona: [25000, 15000, 10000, 6000, 3000], radix: [10000, 6000, 4000, 2500, 1500], twofold: [10000, 6000, 4000, 2500, 1500], sweep: [10000, 6000, 4000, 2500, 1500], patience: [10000, 6000, 4000, 2500, 1500] };
 const GAMES = Object.keys(PRIZES), isGame = g => GAMES.includes(g);
 fs.mkdirSync(DIR, { recursive: true });
 

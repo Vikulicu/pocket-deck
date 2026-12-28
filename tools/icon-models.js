@@ -195,6 +195,12 @@ export const ICONS = {
     const pole = mesh(new THREE.CylinderGeometry(.07, .07, 1.15, 20), plastic(C.cream), .92, 1.35, .5), flag = at(puff(rounded([[0, .36], [.82, 0], [0, -.36]], .1), .18, .07, plastic(C.mint)), .95, 1.6, .5);
     g.add(pole, flag, at(mineBall(.44), -1.06, -1.06, .42)); return g;
   },
+  // a house of cards: two tents, a card across them and a third tent on top
+  patience() {
+    const leaf = (c, s, x, y) => { const g = back(c); g.scale.setScalar(.72); g.rotation.set(0, s * PI / 2, 0); const h = group(g); h.rotation.z = s * .44; h.position.set(x + s * .46, y, 0); return h; }, tent = (x, y, c) => group(leaf(c, -1, x, y), leaf(c, 1, x, y));
+    const flat = back('#5b6cff'); flat.scale.set(.72, .8, .72); flat.rotation.set(-PI / 2, 0, PI / 2); flat.position.set(0, .02, 0);
+    const g = group(tent(-.98, -.95, '#ff5f9a'), tent(.98, -.95, '#ff5f9a'), flat, tent(0, 1.08, C.gold)); g.rotation.y = -.4; return g;
+  },
   // two sheets of card folding into one another, a corner turned over on each
   twofold() {
     const sheet = (s, c, flap, t) => { const h = s / 2, f = s * .3, d = .5, g = group(puff(rounded([[-h, h], [h - f, h], [h, h - f], [h, -h], [-h, -h]], .24), d, .16, plastic(c)));

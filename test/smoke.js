@@ -12,7 +12,7 @@ async function open(b, w, h, touch) {
 const SIZES = [[360, 640], [412, 892], [768, 1024], [1024, 768], [1440, 810]];
 const LAPTOP = [1280, 620]; // short window, only the games are checked
 // Inside a running game: full width on tablet and desktop, a phone-width column otherwise; buttons and text on screen and not on top of each other; the menu opens and closes.
-const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'] };
+const PARTS = { riffle: ['.top', '.hand', '#mid', '#panel'], kicker: ['.top', '#opps', '#info', '#pot', '#board', '#status', '#me'], nona: ['.top', '.meta-strip', '#board', '#mid', '#panel'], radix: ['.top', '#stageWord', '#bestLine', '#cfgHint', '#panel'], twofold: ['.top', '#info', '#bd', '#panel'], sweep: ['.top', '#info', '#stage', '#ctl'], patience: ['.top', '#info', '#stage', '#ctl'] };
 // waits until nothing with an end is still moving (endless idle animations don't count)
 const still = f => f.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { polling: 100, timeout: 15000 });
 async function fits(p, id, w, h) {
@@ -220,6 +220,64 @@ async function sweep(b, part) {
   }
   await p.context().close();
 }
+// Patience in the browser: taps, drags, undo, reloads, keys, hints, paying once, cards that belong to Riffle.
+const PT = require('../src/games/patience.engine.js');
+async function patience(b, part) {
+  const touch = part === 0, p = await open(b, 412, 892, touch), S = `JSON.parse(localStorage.getItem('patience-1'))`, G = () => p.evaluate(S + '.G'), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), money = () => p.evaluate(`[${S}.coins, ${S}.xp, ${S}.st.games]`), log = l => l.map(PT.chr).join('');
+  const enter = async () => { await p.evaluate(`openGame('patience')`); await p.waitForFunction('loaded.patience && !deckBusy'); return p.frames().at(-1); }, back = async () => { await p.reload(); await p.waitForTimeout(500); return enter(); }, leave = async () => { await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy'); };
+  const set = (f, seed, draw, l = '') => f.evaluate(([seed, draw, l]) => { stop(); S.draw = draw; S.G = { ...PT.create(seed, draw, 1), log: l, on: l ? 1 : 0, t: l ? 60000 : 0 }; B = PT.table(S.G); cur_ = held = hint_ = road = null; swept = false; save(); place({ still: true }); state(); run(); }, [seed, draw, l]);
+  const seen = f => f.evaluate('els.map(e => e.style.transform + [...e.classList].filter(c => c !== "hn" && c !== "cu").sort().join(".") + e.style.zIndex).join()'), calm = async f => { await p.waitForTimeout(450); await still(f); }, same = (a, b) => eq({ ...a, t: 0 }, { ...b, t: 0 });
+  const kind = m => { const q = PT.read(m); return q.from + q.to; }; let deal = PT.winnable(5, 1); while (!['tt', 'wt', 'tf', 'wf'].every(k => deal.win.slice(0, 40).some(m => kind(m) === k))) deal = PT.winnable(deal.seed + 1, 1);
+  let f = await enter(); const W = deal.win;
+  if (part === 0) {
+    const cdp = await p.context().newCDPSession(p), to = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    // the top strip of a card, which is what shows when another one covers it
+    const at = q => f.evaluate(q => { const e = q.c !== undefined ? els[q.c] : q.p === 's' ? pads.s : pads[q.p][q.a], r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + Math.min(r.height / 2, 9)]; }, q);
+    const drag = async (a, z) => { await to('touchStart', [a]); for (let i = 1; i < 7; i++) await to('touchMove', [[a[0] + (z[0] - a[0]) * i / 6, a[1] + (z[1] - a[1]) * i / 6]]); await to('touchEnd', []); };
+    let g = await G(); check(g.fair === 1 && !!PT.crack(PT.deal(g.seed, g.draw)).win, 'patience deals a winnable game');
+    await set(f, deal.seed, 1); let s = PT.deal(deal.seed, 1);
+    for (const m of W.slice(0, 40)) { const q = PT.read(m); await calm(f); 
+      if (!m) await p.touchscreen.tap(...await at({ p: 's' })); else { const col = q.from === 't' ? s.t[q.a].u : null, c = col ? col[q.to === 't' ? PT.cut(s, q.a, q.b) : col.length - 1] : q.from === 'w' ? s.waste.at(-1) : q.a * 13 + s.f[q.a] - 1; const u = q.to === 't' ? s.t[q.b].u.at(-1) : undefined; await drag(await at({ c }), await at(q.to === 'f' ? { p: 'f', a: 0 } : u === undefined ? { p: 't', a: q.b } : { c: u })); }
+      s = PT.play(s, m); }
+    g = await G(); check(g.log === log(W.slice(0, 40)), 'patience taps and drags play a solution (' + [...new Set(W.slice(0, 40).map(kind))].join(' ') + ')');
+    await calm(f); let pic = await seen(f); f = await back(); await calm(f); check(same(await G(), g) && await seen(f) === pic, 'patience resumes the same table after a reload');
+    // a drag to a place that is not allowed glides back
+    let bad = null; for (let a = 0; a < 7 && !bad; a++) for (let z = 0; z < 7 && !bad; z++) if (a !== z && s.t[a].u.length && s.t[z].u.length && PT.cut(s, a, z) < 0) bad = [s.t[a].u.at(-1), s.t[z].u.at(-1)];
+    await drag(await at({ c: bad[0] }), await at({ c: bad[1] })); await calm(f); check(same(await G(), g) && await seen(f) === pic, 'patience a wrong drag changes nothing');
+    await set(f, deal.seed, 1); s = PT.deal(deal.seed, 1); let k = [0, 1, 2, 3, 4, 5, 6].find(a => PT.best(s, 't', a, 0) !== null); if (k !== undefined) { await calm(f); await p.touchscreen.tap(...await at({ c: s.t[k].u[0] })); check((await G()).log === PT.chr(PT.best(s, 't', k, 0)), 'patience a tap finds the best place'); } else check(true, 'patience a tap finds the best place');
+    await set(f, deal.seed, 1, log(W.slice(0, 40))); await calm(f); for (let i = 0; i < 40; i++) await f.click('#zplay [data-b=undo]'); await calm(f); g = await G(); check(g.log === '' && g.on === 1 && eq(await f.evaluate('B'), PT.deal(deal.seed, 1)), 'patience undo goes all the way back');
+  } else if (part === 1) {
+    // keys only, no click first
+    await p.keyboard.press('d'); check((await G()).log === PT.chr(0), 'patience has the keyboard at once');
+    let i = W.findIndex(m => m >= 44), s = PT.deal(deal.seed, 1); for (const m of W.slice(0, i)) s = PT.play(s, m); await set(f, deal.seed, 1, log(W.slice(0, i))); const q = PT.read(W[i]), cut = PT.cut(s, q.a, q.b);
+    await p.keyboard.press('Space'); await p.keyboard.press('ArrowDown'); for (let c = 6; c > q.a; c--) await p.keyboard.press('ArrowLeft'); for (let c = s.t[q.a].u.length - 1; c > cut; c--) await p.keyboard.press('ArrowUp'); const ring = await f.evaluate(`document.querySelectorAll('.c.cu').length`);
+    await p.keyboard.press('Space'); for (let c = 0; c < 8 && await f.evaluate('held && held.go[held.k]') !== W[i]; c++) await p.keyboard.press('ArrowRight'); await p.keyboard.press('Space'); check(ring === 1 && (await G()).log === log(W.slice(0, i + 1)), 'patience picks up and puts down with the keys');
+    await p.keyboard.press('u'); check((await G()).log === log(W.slice(0, i)), 'patience undo key');
+    await leave(); const t1 = (await G()).t; await p.waitForTimeout(3500); await enter(); await f.evaluate('sync();store()'); const t2 = (await G()).t; check(t1 > 60000 && t2 >= t1 && t2 - t1 < 2500, 'patience clock stops while away');
+    await p.waitForTimeout(700); f = await back(); await f.evaluate('sync();store()'); const t3 = (await G()).t; check(t3 >= t2 + 600 && t3 < t2 + 3500, 'patience clock goes on after a reload');
+    await p.keyboard.press('h'); await p.waitForFunction(S + '.G.hints === 1'); const n = await f.evaluate('hint_'); await p.keyboard.press('h'); await p.waitForTimeout(300); f = await back(); await p.keyboard.press('h'); await p.waitForTimeout(300); check((await G()).hints === 1 && await f.evaluate('hint_') === n && n !== null, 'patience asking for the same hint again is free, also after a reload');
+    // giving up
+    const m0 = await money(); await f.evaluate('S.streak = 4; save()'); await p.keyboard.press('n'); await p.waitForTimeout(400); await f.click('[data-act=keep]'); await p.waitForTimeout(400); const kept = (await G()).on === 1; await p.keyboard.press('n'); await p.waitForTimeout(400); await f.click('[data-act=drop]'); await p.waitForTimeout(1500); const m1 = await money();
+    check(kept && m1[0] === m0[0] && m1[1] === m0[1] && m1[2] === m0[2] + 1 && await p.evaluate(S + '.streak') === 0 && (await G()).log === '', 'patience giving up pays nothing and ends the streak');
+    // finish and win: play a solution to where every card is face up
+    s = PT.deal(deal.seed, 1); i = 0; while (!PT.finish(s)) s = PT.play(s, W[i++]); await set(f, deal.seed, 1, log(W.slice(0, i))); await f.waitForFunction(`!$('zfin').classList.contains('off')`); await p.keyboard.press('f'); await p.waitForFunction(S + '.G.over === 1', null, { timeout: 30000 });
+    const g = await G(), r = PT.reward(g), after = await money(); check(g.paid === 1 && r.xp > 0 && eq(after, [m1[0] + r.coins, m1[1] + r.xp, m1[2] + 1]) && PT.won(PT.table(g)), 'patience finishes by itself and pays the win');
+    await p.keyboard.press('u'); await p.keyboard.press('Control+z'); f = await back(); await p.keyboard.press('u'); f = await back(); await p.waitForTimeout(300); check(eq(await money(), after) && (await G()).log === g.log, 'patience pays once, also after undo keys and reloads'); check(await f.evaluate(`!$('zend').classList.contains('off') && !$('res').classList.contains('off')`), 'patience shows the result after a reload');
+    await p.waitForFunction('P.games.patience && P.games.patience.times && P.games.patience.times[0] > 0'); const lb = await p.evaluate(`push().then(() => fetchLB('patience'))`), me = lb.rows.find(r => r.me); check(me && me.best === 1 && me.streak === 1 && me.times[0] === await p.evaluate(S + '.st.best[0]') && await p.evaluate(r => lbSub('patience', r).includes('1 win · Draw 1 1:'), me), 'patience leaderboard has wins and best time');
+    await p.keyboard.press('Enter'); await p.waitForTimeout(1500); check((await G()).over === 0 && eq(await money(), after), 'patience new deal');
+  } else {
+    // faces and backs: owned and equipped in Riffle, only chosen here
+    const look = () => f.evaluate('[inUse("fc"), inUse("bk")]'), rf = o => p.evaluate(o => localStorage.setItem('riffle-1', JSON.stringify(o)), o), again = async () => { await leave(); return enter(); };
+    check(eq(await look(), [0, 0]), 'patience without a Riffle save uses the first face and back');
+    const own = { fc: 3, bk: 7, own: { fc: [0, 3, 5], bk: [0, 7], cs: [0], av: [0] } }; await leave(); await rf(own); await enter(); check(eq(await look(), [3, 7]) && await f.evaluate(`document.querySelector('.art').classList.contains('k3')`), 'patience wears what Riffle wears');
+    await f.evaluate(`go('cards')`); await f.click('[data-k=fc][data-i="5"]'); await p.waitForTimeout(100); const lock = await f.evaluate(`document.querySelector('[data-k=fc][data-i="1"]').disabled`); await p.keyboard.press('Escape'); await p.waitForTimeout(350); check(lock && eq(await look(), [5, 7]), 'patience lets you choose an owned face only');
+    f = await back(); check(eq(await look(), [5, 7]), 'patience remembers the chosen face'); await leave(); await rf({ ...own, own: { ...own.own, fc: [0, 3] } }); await enter(); check(eq(await look(), [3, 7]), 'patience falls back when a face is no longer owned');
+    const rs = await p.evaluate(`localStorage.getItem('riffle-1')`); check(rs === JSON.stringify({ ...own, own: { ...own.own, fc: [0, 3] } }) && !(await p.evaluate(`JSON.stringify(${S})`)).includes('"cs"'), 'patience never writes to the Riffle save');
+    // draw 3, and a long undo history that survives a reload
+    const d3 = PT.winnable(9, 3); await set(f, d3.seed, 3, log(d3.win.slice(0, -1))); f = await back(); const g = await G(); check(g.log.length === d3.win.length - 1 && eq(await f.evaluate('B'), PT.table(g)), 'patience draw 3 keeps ' + g.log.length + ' moves of history'); await p.keyboard.press('u'); check(eq(await f.evaluate('B'), PT.table({ ...g, log: g.log.slice(0, -1) })), 'patience undo after a reload');
+  }
+  await p.context().close();
+}
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parlor-'));
   for (const f of ['server.js', 'parlor.html']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
@@ -230,7 +288,7 @@ async function sweep(b, part) {
     // node test/smoke.js twofold: only the groups with that in their name
     const only = process.argv[2] || '', sz = (n, f, list) => list.map(s => [n + ' ' + s.join('x'), () => f(b, ...s)]), jobs = [
       ...sz('games', games, SIZES.concat([LAPTOP])), ...sz('home', home, SIZES), ['unload', () => unload(b)], ['safe-top', () => safeTop(b, 412, 892)],
-      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
+      ...[0, 1].map(i => ['twofold ' + i, () => twofold(b, i)]), ...[0, 1].map(i => ['sweep ' + i, () => sweep(b, i)]), ...[0, 1, 2].map(i => ['patience ' + i, () => patience(b, i)]), ...['deal', 'play', 'hit', 'stand', 'dbl', 'split'].map(w => ['riffle ' + w, () => riffle(b, w)]), ...[0, 1, 2].map(i => ['kicker ' + i, () => kicker(b, 2, i)])].filter(x => x[0].includes(only));
     if (!jobs.length) throw Error('no test group called ' + only);
     await Promise.all(jobs.map(([n, f]) => f().catch(e => { fail++; console.log(n + ' stopped: ' + e.message.split('\n')[0] + ' FAILED'); })));
   } finally { await b.close(); srv.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
