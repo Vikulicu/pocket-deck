@@ -14,12 +14,13 @@ One mobile-first web app holding several games (Nona = sudoku, Radix = mental ma
 - `src/games/kicker.engine.js`: Kicker rules, pots and bots as pure functions. `build.js` puts it into `kicker.html`, `test/poker.js` tests it. Any `<id>.engine.js` works the same way through `/*__ENGINE__*/`. Fourfall's bot and Patience's solver run in a worker made from that same source, which also works offline and from `file://`.
 - `src/online.js`: rooms for playing with friends, run by the server: seats, turns, bots, claims, reconnecting. `TABLES` holds what each game needs and uses the same `<id>.engine.js` as the browser. `test/online.js` tests it over HTTP.
 - `build.js`: bundles all of it into `parlor.html`, and `src/online.js` with its engines into `online.js`. **Never edit `parlor.html` or `online.js` by hand.**
-- `tools/render-icons.js` + `tools/icon-models.js`: Three.js models rendered to `src/icons/*.webp`, embedded by `build.js` (under 700 KB in total). Use `ic(name,size)` in the shell and `PB.ic(name,size)` in games.
+- `src/sprites.svg`: every interface icon and the home deck art, one `<symbol id="s-<name>">` each on a 48 grid. `tools/sprites.js` turns them into images, `build.js` puts those into the shell once (under 80 KB) and the games read them from there. Use `ic(name,size)` in the shell and `PB.ic(name,size)` in games. Flat solid shapes, two or three tones, rounded corners; no gradients, outlines, shadows or gloss; readable at 24px. Medals keep a dark centre at 41% height for the level number. Plain controls (back, pause, plus, Hit) are not sprites.
+- `tools/render-icons.js` + `tools/icon-models.js`: renders Three.js models to `src/icons/*.webp`. The interface no longer uses it; kept for the 3D avatars.
 - `server.js`: no dependencies. Serves `parlor.html`, stores one JSON per profile in `data/`, accounts, per-game leaderboards, month-end prizes. Port 3301. Loads `online.js` if it is there; without it only online play is off.
 
 ## Commands
 - `npm install && npx playwright install chromium` once, then `npm test` (build, then `test/all.js` runs every file in `test/` in parallel: poker rules and 10,000 simulated hands; every game and the home screen with ten games at 360x640, 412x892, 768x1024, 1024x768 and 1440x810; camera inset; unloading; Kicker, Riffle and every newer game with reloads; after those the `online` groups, two and four browsers playing Fourfall and poker together; about two and a half minutes). `node test/smoke.js <name>` runs only the browser groups with that in their name, e.g. `twofold`; run `node build.js` first. `SMOKE_PORT` sets another port, so two worktrees can test at the same time.
-- `node tools/render-icons.js [name ...] [--sheet file.png]` after changing a model.
+- `node tools/sprite-sheet.js file.png [name ...]` shows sprites at 96, 48 and 24px on the tile colour.
 - `node build.js` after any change in `src/`.
 
 ## Game <-> shell bridge (`window.PB`, top of every game file)
