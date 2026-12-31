@@ -3,9 +3,11 @@ const { spawn } = require('child_process'), fs = require('fs'), os = require('os
 const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rooms-')); let fail = 0, base = '', srv, count = 0;
 const check = (ok, what) => { count++; if (!ok) { fail++; console.log('FAILED ' + what); } }, wait = ms => new Promise(r => setTimeout(r, ms)), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const until = async (f, ms = 8000) => { for (let t = Date.now(); Date.now() - t < ms; await wait(15)) { const v = await f(); if (v) return v; } return null; };
+// Node closes an idle connection after 5 seconds. On a slow machine fetch can still send on one that was just closed, so the servers here keep them longer.
+fs.writeFileSync(path.join(dir, 'keep.js'), "const h = require('http'), make = h.createServer; h.createServer = (...a) => Object.assign(make(...a), { keepAliveTimeout: 60000 });");
 async function up(env = {}, port = 0) {
   for (const f of ['server.js', 'parlor.html', 'online.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f));
-  srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: port, ONLINE_AWAY: 1500, ONLINE_TURN: 60000, ONLINE_BEAT: 400, ONLINE_TICK: 100, ONLINE_QUIET: 100, ONLINE_BOT: 20, ONLINE_PACE: 2, ONLINE_CLOCK: 1600, ...env } }); srv.stderr.on('data', d => { fail++; console.log('SERVER ' + d); });
+  srv = spawn(process.execPath, ['-r', './keep.js', 'server.js'], { cwd: dir, env: { ...process.env, PORT: port, ONLINE_AWAY: 1500, ONLINE_TURN: 60000, ONLINE_BEAT: 400, ONLINE_TICK: 100, ONLINE_QUIET: 100, ONLINE_BOT: 20, ONLINE_PACE: 2, ONLINE_CLOCK: 1600, ...env } }); srv.stderr.on('data', d => { fail++; console.log('SERVER ' + d); });
   const p = await new Promise(r => srv.stdout.on('data', d => { const m = String(d).match(/pocket deck on (\d+)/); if (m) r(m[1]); })); base = 'http://127.0.0.1:' + p; return +p;
 }
 const down = () => new Promise(r => { srv.once('exit', r); srv.kill('SIGKILL'); });
@@ -123,7 +125,7 @@ const groups = {
 (async () => {
   try {
     let port = await up(); check((await fetch(base + '/?join=ABCDE')).status === 200, 'the share link opens the app');
-    await Promise.all(Object.entries(groups).map(([n, f]) => f().catch(e => { fail++; console.log('FAILED ' + n + ' stopped: ' + e.stack.split('\n').slice(0, 3).join(' ')); })));
+    await Promise.all(Object.entries(groups).map(([n, f]) => f().catch(e => { fail++; console.log('FAILED ' + n + ' stopped: ' + e.stack.split('\n').slice(0, 3).join(' ') + (e.cause ? ' because of ' + (e.cause.code || '') + ' ' + e.cause.message : '')); })));
     // a restart in the middle of a game, without a chance to say goodbye
     const [a, b] = await make(2); await table([a, b]); await play([a, b], 9, 6); await same([a, b]); const g = JSON.stringify(a.room.g), code = a.room.code, pub = a.room.seats[0].pub; const [k1, k2] = await make(2); await seat([k1, k2]); const kn = k1.room.g.T.no, kc = [k1.room.g.T.seats[0].cards, k2.room.g.T.seats[1].cards]; await wait(250); await down(); port = await up({ ONLINE_IDLE: 4000 }, port);
     const later = (async () => { const again = [k1, k2]; for (const p of again) { p.room = null; await p.on(); } check(eq(again.map(p => p.room.me), [0, 1]) && again.every((p, i) => eq(p.room.g.T.seats[i].cards, kc[i]) && p.room.g.T.no === kn), 'poker a hand survives a restart, cards included'); await poker(again, { push: .5 }); check(k1.room.phase === 'end', 'poker and is played on'); })();
@@ -138,7 +140,7 @@ const groups = {
     const pk = people.filter(p => p.looks), truth = {}; for (const p of pk) for (const [k, o] of Object.entries(p.own || {})) truth[k + ' ' + o.i] = o.c; const saw = pk.flatMap(p => p.saw || []), looks = pk.reduce((n, p) => n + p.looks, 0), known = saw.filter(x => truth[x.key + ' ' + x.i]);
     check(looks > 500 && saw.length > 10 && saw.every(x => x.ok) && !pk.some(p => p.deck), 'poker no hidden cards in ' + looks + ' messages'); check(known.length > 5 && known.every(x => eq(truth[x.key + ' ' + x.i], x.c)), 'poker shown cards are the real ones'); check(!text.includes('"deck"') && !pk.some(p => p.badSum), 'poker no deck in any message, chips always add up'); console.log('online poker: ' + looks + ' messages searched, ' + Object.keys(truth).length + ' hands of cards, ' + saw.length + ' shown');
     // the server runs without online.js as well
-    await down(); fs.rmSync(path.join(dir, 'online.js')); srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.on('data', d => String(d).includes('pocket deck on') && r())); check((await fetch(base + '/api/lb?game=nona')).status === 200 && (await fetch(base + '/api/online/hello', { method: 'POST', body: '{}' })).status === 404, 'without online.js only online play is off');
+    await down(); fs.rmSync(path.join(dir, 'online.js')); srv = spawn(process.execPath, ['-r', './keep.js', 'server.js'], { cwd: dir, env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.on('data', d => String(d).includes('pocket deck on') && r())); check((await fetch(base + '/api/lb?game=nona')).status === 200 && (await fetch(base + '/api/online/hello', { method: 'POST', body: '{}' })).status === 404, 'without online.js only online play is off');
   } catch (e) { fail++; console.log('FAILED stopped: ' + e.stack); }
   finally { await down(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   console.log('online rooms: ' + (count - fail) + ' of ' + count + ' ok'); process.exit(fail ? 1 : 0);
