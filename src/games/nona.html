@@ -384,29 +384,7 @@ body[data-shape="crisp"]{--cell-r:3px}
 .lb-sub{font-size:12px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
 .lb-xp{font-size:14px;color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* Avatars & Rarity */
-.tab-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;scrollbar-width:none}
-.tab-strip::-webkit-scrollbar{display:none}
-.tab-btn{
-  background:var(--row);color:var(--mut);border-radius:20px;padding:8px 14px;
-  font-size:13px;white-space:nowrap;flex-shrink:0;transition:background .2s,color .2s;
-}
-.tab-btn.on{background:#4a4a50;color:var(--fg)}
-.av-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.av-card{
-  background:var(--row);border-radius:22px;padding:12px 8px;
-  display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;
-  position:relative;transition:transform .2s var(--ease),opacity .2s;
-}
-.av-card.locked{opacity:.48}
-.av-card.equipped{outline:2px solid var(--mint)}
-.av-ring{border-radius:50%;padding:2px;display:grid;place-items:center;position:relative}
-.av-name{font-size:12px;font-weight:500;line-height:1.1}
-.rar-pill{font-size:9px;font-weight:600;padding:1px 6px;border-radius:8px;letter-spacing:.3px;text-transform:uppercase}
-.av-src{font-size:10px;color:var(--gold)}
-.av-src.case{color:var(--mut)}
-@keyframes mythicPulse{0%,100%{box-shadow:0 0 0 0 rgba(110,231,183,.3)}50%{box-shadow:0 0 12px 2px rgba(110,231,183,.45)}}
-.ring-mythic{animation:mythicPulse 2.6s infinite ease-in-out}
+.reel-av{width:52px;height:52px;border-radius:50%;overflow:hidden}.reel-av>*{width:100%;height:100%;display:block}
 
 /* Profile */
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
@@ -464,7 +442,7 @@ body[data-shape="crisp"]{--cell-r:3px}
 #panel::before{border-radius:50% 50% 0 0/70px 70px 0 0}.keypad{max-width:560px}.key{max-width:96px}
 #sheet{top:calc(var(--safe-top,0px) + 24px);bottom:24px;height:auto;max-height:min(780px,calc(100% - var(--safe-top,0px) - 48px));margin-block:auto;width:min(680px,calc(100% - 48px));border-radius:36px;transform:translate(-50%,100vh)}
 #sheet:has(.menu-grid){height:fit-content}.menu-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
-.handle-area{height:44px}#sheet:has(.menu-grid) .handle-area{height:64px}.sheet-body{padding:8px 32px 32px}.av-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.tab-strip{flex-wrap:wrap}
+.handle-area{height:44px}#sheet:has(.menu-grid) .handle-area{height:64px}.sheet-body{padding:8px 32px 32px}
 }
 /* landscape: the board takes the full height, number pad beside it */
 @media (min-width:700px) and (min-height:600px) and (min-aspect-ratio:1/1){
@@ -610,7 +588,7 @@ body[data-shape="crisp"]{--cell-r:3px}
 window.PB=(function(){
  const GAME='nona',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[],full=false;
  const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
- const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
+ const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>*,.pav>*{width:100%;height:100%;display:block}';(document.head||document.documentElement).appendChild(st);
  // rendered icons live once in the shell; tools/render-icons.js makes them
  let IC={};try{IC=(!standalone&&parent.ICONS)||{}}catch(e){}
  const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+(IC[n]||'data:,')+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
@@ -621,13 +599,15 @@ window.PB=(function(){
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
   else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
+  /* the shell asks for the coins of an avatar; no answer if it went wrong, then it asks again with the same id */
+  else if(d.t==='charge'){if(e.source!==parent)return;try{const r=window.__charge(d.id,d.cost);post({t:'charged',id:d.id,ok:r===true,err:r===true?'':r})}catch(x){console.error(x)}}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
  return{game:GAME,ic,avOf:id=>{try{return standalone?'':'<span class="pb-av">'+parent.avInner(id,64)+'</span>'}catch(e){return''}},icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
-  openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
+  openProfile:()=>post({t:'openProfile'}),openAvatars:()=>post({t:'openAvatars'}),avs:()=>{try{return parent.AvCat?parent.AvCat.CAT:[]}catch(e){return[]}},home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
   stats:o=>post({t:'stats',stats:o}),lb:cb=>{lbCb=cb;post({t:'lb'})},prizeDone:d=>post({t:'prizeDone',month:d.month}),on:f=>subs.push(f),hello:()=>post({t:'hello'})}
 })();
 </script>
@@ -639,7 +619,7 @@ window.rewardedAd = null;
 window.leaderboardSync = null;
 
 /* =========================================================
-   1. CONSTANTS, RARITIES, AVATAR CATALOG (34 UNIQUE SVGs)
+   1. CONSTANTS, RARITIES, CASES
    ========================================================= */
 const DIFFS = [
   { id: "easy",   name: "Easy",   clues: 42, coins: 180,  xp: 90  },
@@ -656,65 +636,13 @@ const RARITIES = {
   common:    { label: "Common",    color: "#8b8f94", refund: 150 },
   rare:      { label: "Rare",      color: "#5ea4f5", refund: 450 },
   epic:      { label: "Epic",      color: "#b48ef7", refund: 1200 },
-  legendary: { label: "Legendary", color: "#f6c86a", refund: 2800 },
-  mythic:    { label: "Mythic",    color: "#6ee7b7", refund: 5500 }
+  legendary: { label: "Legendary", color: "#f6c86a", refund: 2800 }
 };
 
-const AVATAR_SETS = [
-  { id: "all",      label: "All" },
-  { id: "billiard", label: "Billiard" },
-  { id: "animals",  label: "Animals" },
-  { id: "people",   label: "People" },
-  { id: "food",     label: "Food" }
-];
-
-const AVATARS = [
-  // Billiard Balls (9)
-  { id: "b1", name: "1-Yellow", set: "billiard", rarity: "common",    src: "shop", cost: 400,  bg: "#e7b932", num: "1" },
-  { id: "b2", name: "2-Blue",   set: "billiard", rarity: "common",    src: "shop", cost: 450,  bg: "#2b6cd4", num: "2" },
-  { id: "b3", name: "3-Red",    set: "billiard", rarity: "common",    src: "shop", cost: 500,  bg: "#c93838", num: "3" },
-  { id: "b4", name: "4-Purple", set: "billiard", rarity: "rare",      src: "shop", cost: 1300, bg: "#6c48a8", num: "4" },
-  { id: "b5", name: "5-Orange", set: "billiard", rarity: "rare",      src: "shop", cost: 1500, bg: "#d96c2a", num: "5" },
-  { id: "b7", name: "7-Maroon", set: "billiard", rarity: "epic",      src: "case", cost: 0,    bg: "#7d2432", num: "7" },
-  { id: "b8", name: "8-Ball",   set: "billiard", rarity: "epic",      src: "shop", cost: 3800, bg: "#17171b", num: "8" },
-  { id: "b9", name: "9-Stripe", set: "billiard", rarity: "legendary", src: "case", cost: 0,    bg: "#e9b93b", num: "9", stripe: true },
-  { id: "bc", name: "Cue Prism",set: "billiard", rarity: "mythic",    src: "case", cost: 0,    bg: "#141418", num: "", prism: true },
-  // Animals (9)
-  { id: "a_fox",    name: "Fox",          set: "animals", rarity: "common",    src: "starter", cost: 0,    bg: "#2a201b" },
-  { id: "a_cat",    name: "Cat",          set: "animals", rarity: "common",    src: "shop",    cost: 450,  bg: "#23252c" },
-  { id: "a_frog",   name: "Frog",         set: "animals", rarity: "common",    src: "shop",    cost: 550,  bg: "#1d2a20" },
-  { id: "a_panda",  name: "Panda",        set: "animals", rarity: "rare",      src: "shop",    cost: 1400, bg: "#222428" },
-  { id: "a_owl",    name: "Owl",          set: "animals", rarity: "rare",      src: "shop",    cost: 1600, bg: "#26212c" },
-  { id: "a_wolf",   name: "Wolf",         set: "animals", rarity: "epic",      src: "shop",    cost: 3600, bg: "#1f242b" },
-  { id: "a_shiba",  name: "Shiba",        set: "animals", rarity: "epic",      src: "case",    cost: 0,    bg: "#2c2219" },
-  { id: "a_koi",    name: "Golden Koi",   set: "animals", rarity: "legendary", src: "case",    cost: 0,    bg: "#241d15" },
-  { id: "a_dragon", name: "Frost Dragon", set: "animals", rarity: "mythic",    src: "case",    cost: 0,    bg: "#132224" },
-  // People (8)
-  { id: "p_classic", name: "Classic",    set: "people", rarity: "common",    src: "starter", cost: 0,    bg: "#242429" },
-  { id: "p_coder",   name: "Coder",      set: "people", rarity: "common",    src: "shop",    cost: 500,  bg: "#1d222b" },
-  { id: "p_skater",  name: "Beanie",     set: "people", rarity: "rare",      src: "shop",    cost: 1200, bg: "#252028" },
-  { id: "p_chef",    name: "Chef",       set: "people", rarity: "rare",      src: "shop",    cost: 1500, bg: "#232327" },
-  { id: "p_explore", name: "Explorer",   set: "people", rarity: "epic",      src: "shop",    cost: 3500, bg: "#24261e" },
-  { id: "p_dj",      name: "DJ",         set: "people", rarity: "epic",      src: "case",    cost: 0,    bg: "#211d2e" },
-  { id: "p_astro",   name: "Astronaut",  set: "people", rarity: "legendary", src: "case",    cost: 0,    bg: "#171c26" },
-  { id: "p_cyber",   name: "Cyber Visor",set: "people", rarity: "mythic",    src: "case",    cost: 0,    bg: "#121f22" },
-  // Food (8)
-  { id: "f_onigiri", name: "Onigiri",    set: "food", rarity: "common",    src: "shop", cost: 400,  bg: "#24262b" },
-  { id: "f_avo",     name: "Avocado",    set: "food", rarity: "common",    src: "shop", cost: 500,  bg: "#1d261f" },
-  { id: "f_crois",   name: "Croissant",  set: "food", rarity: "rare",      src: "shop", cost: 1300, bg: "#29221b" },
-  { id: "f_donut",   name: "Donut",      set: "food", rarity: "rare",      src: "shop", cost: 1600, bg: "#2b1f27" },
-  { id: "f_boba",    name: "Boba Tea",   set: "food", rarity: "rare",      src: "shop", cost: 1800, bg: "#27221d" },
-  { id: "f_sushi",   name: "Nigiri",     set: "food", rarity: "epic",      src: "shop", cost: 4200, bg: "#271f1e" },
-  { id: "f_ramen",   name: "Ramen",      set: "food", rarity: "epic",      src: "case", cost: 0,    bg: "#291e1a" },
-  { id: "f_matcha",  name: "Matcha Cake",set: "food", rarity: "legendary", src: "case", cost: 0,    bg: "#1c261c" },
-  { id: "f_truffle", name: "Star Truffle",set:"food", rarity: "mythic",    src: "case", cost: 0,    bg: "#1b1826" }
-];
-const AVATAR_MAP = Object.fromEntries(AVATARS.map(a => [a.id, a]));
-
 const CASES = [
-  { id: "standard", name: "Standard Case", cost: 1200, odds: { common: 48, rare: 32, epic: 14, legendary: 5, mythic: 1 } },
-  { id: "premier",  name: "Premier Case",  cost: 3200, odds: { common: 0,  rare: 52, epic: 30, legendary: 14, mythic: 4 } },
-  { id: "obsidian", name: "Obsidian Case", cost: 7500, odds: { common: 0,  rare: 0,  epic: 54, legendary: 34, mythic: 12 } }
+  { id: "standard", name: "Standard Case", cost: 1200, odds: { common: 48, rare: 32, epic: 14, legendary: 6 } },
+  { id: "premier",  name: "Premier Case",  cost: 3200, odds: { common: 0,  rare: 52, epic: 30, legendary: 18 } },
+  { id: "obsidian", name: "Obsidian Case", cost: 7500, odds: { common: 0,  rare: 0,  epic: 54, legendary: 46 } }
 ];
 
 const THEMES = [
@@ -748,69 +676,6 @@ function getMedalTier(monthlyXP){
   let t = MEDAL_TIERS[0];
   for(const m of MEDAL_TIERS) if(monthlyXP >= m.min) t = m;
   return t;
-}
-
-/* Unique SVG ID counter so identical avatars never clash on <defs> */
-let _svgSeq = 0;
-function renderAvatarSVG(id, size = 40){
-  const a = AVATAR_MAP[id] || AVATAR_MAP.a_fox;
-  const uid = `av${++_svgSeq}`;
-  let defs = `<radialGradient id="${uid}g" cx="32%" cy="28%" r="72%"><stop offset="0%" stop-color="#fff" stop-opacity=".22"/><stop offset="100%" stop-color="#000" stop-opacity=".35"/></radialGradient>`;
-  let body = "";
-
-  if(a.set === "billiard"){
-    if(a.prism){
-      defs += `<linearGradient id="${uid}p" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="50%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#f6c86a"/></linearGradient>`;
-      body = `<circle cx="32" cy="32" r="24" fill="#141418" stroke="url(#${uid}p)" stroke-width="2"/>
-        <polygon points="32,14 48,32 32,50 16,32" fill="url(#${uid}p)" fill-opacity=".28" stroke="url(#${uid}p)" stroke-width="1.5"/>
-        <circle cx="32" cy="32" r="6" fill="#f4f4f4"/>`;
-    } else if(a.stripe){
-      body = `<clipPath id="${uid}c"><circle cx="32" cy="32" r="24"/></clipPath>
-        <circle cx="32" cy="32" r="24" fill="#f2efe9"/>
-        <rect x="4" y="19" width="56" height="26" fill="${a.bg}" clip-path="url(#${uid}c)"/>
-        <circle cx="32" cy="32" r="24" fill="url(#${uid}g)"/>
-        <circle cx="32" cy="32" r="10.5" fill="#f7f7f5"/>
-        <text x="32" y="36.5" font-size="13" font-weight="600" fill="#111" text-anchor="middle">${a.num}</text>`;
-    } else {
-      body = `<circle cx="32" cy="32" r="24" fill="${a.bg}"/>
-        <circle cx="32" cy="32" r="24" fill="url(#${uid}g)"/>
-        <ellipse cx="23" cy="19" rx="7" ry="3.5" fill="#fff" fill-opacity=".35" transform="rotate(-28 23 19)"/>
-        <circle cx="32" cy="32" r="10.5" fill="#f7f7f5"/>
-        <text x="32" y="36.5" font-size="13" font-weight="600" fill="#111" text-anchor="middle">${a.num}</text>`;
-    }
-  } else if(a.set === "animals"){
-    if(a.id === "a_fox") body = `<polygon points="16,18 24,28 15,34" fill="#e07a3f"/><polygon points="48,18 40,28 49,34" fill="#e07a3f"/><circle cx="32" cy="34" r="17" fill="#e68a4d"/><path d="M18 39 Q32 52 46 39 L32 49 Z" fill="#f4f1ea"/><circle cx="25" cy="33" r="2.2" fill="#111"/><circle cx="39" cy="33" r="2.2" fill="#111"/><circle cx="32" cy="40" r="2.8" fill="#1a1a1f"/>`;
-    else if(a.id === "a_cat") body = `<polygon points="16,20 26,28 16,33" fill="#9ca3af"/><polygon points="48,20 38,28 48,33" fill="#9ca3af"/><circle cx="32" cy="35" r="16" fill="#a8b0bc"/><circle cx="25" cy="33" r="2.3" fill="#111"/><circle cx="39" cy="33" r="2.3" fill="#111"/><polygon points="30,38 34,38 32,41" fill="#e298a8"/>`;
-    else if(a.id === "a_frog") body = `<circle cx="22" cy="23" r="7" fill="#5da66b"/><circle cx="42" cy="23" r="7" fill="#5da66b"/><circle cx="22" cy="22" r="2.6" fill="#111"/><circle cx="42" cy="22" r="2.6" fill="#111"/><ellipse cx="32" cy="37" rx="18" ry="13" fill="#63b572"/><path d="M24 39 Q32 45 40 39" fill="none" stroke="#1b3a22" stroke-width="2" stroke-linecap="round"/>`;
-    else if(a.id === "a_panda") body = `<circle cx="19" cy="21" r="7" fill="#18181b"/><circle cx="45" cy="21" r="7" fill="#18181b"/><circle cx="32" cy="35" r="17" fill="#f0f0f2"/><ellipse cx="25" cy="33" rx="4.5" ry="3.8" fill="#18181b"/><ellipse cx="39" cy="33" rx="4.5" ry="3.8" fill="#18181b"/><circle cx="25" cy="32.5" r="1.4" fill="#fff"/><circle cx="39" cy="32.5" r="1.4" fill="#fff"/><ellipse cx="32" cy="40" rx="3" ry="2" fill="#18181b"/>`;
-    else if(a.id === "a_owl") body = `<circle cx="32" cy="34" r="18" fill="#6c5c4f"/><circle cx="24" cy="31" r="6.5" fill="#e7e1d8"/><circle cx="40" cy="31" r="6.5" fill="#e7e1d8"/><circle cx="24" cy="31" r="2.8" fill="#111"/><circle cx="40" cy="31" r="2.8" fill="#111"/><polygon points="29,36 35,36 32,42" fill="#f6c86a"/>`;
-    else if(a.id === "a_wolf") body = `<polygon points="15,17 25,27 16,35" fill="#6b7280"/><polygon points="49,17 39,27 48,35" fill="#6b7280"/><circle cx="32" cy="35" r="17" fill="#7c8594"/><path d="M19 40 L32 49 L45 40 L32 35 Z" fill="#e5e7eb"/><circle cx="25" cy="32" r="2.3" fill="#6ee7b7"/><circle cx="39" cy="32" r="2.3" fill="#6ee7b7"/><circle cx="32" cy="40" r="2.6" fill="#111"/>`;
-    else if(a.id === "a_shiba") body = `<polygon points="16,18 25,27 16,33" fill="#d4934f"/><polygon points="48,18 39,27 48,33" fill="#d4934f"/><circle cx="32" cy="35" r="17" fill="#dfa05a"/><ellipse cx="32" cy="41" rx="11" ry="8" fill="#f7efe3"/><circle cx="25" cy="32" r="2.2" fill="#111"/><circle cx="39" cy="32" r="2.2" fill="#111"/><ellipse cx="32" cy="38" rx="3" ry="2" fill="#111"/>`;
-    else if(a.id === "a_koi") body = `<path d="M14 40 C16 20, 44 16, 48 34 C44 50, 22 48, 14 40 Z" fill="#f6c86a"/><path d="M14 40 L8 31 L10 47 Z" fill="#e07a3f"/><circle cx="40" cy="30" r="2.4" fill="#111"/><circle cx="29" cy="31" r="5" fill="#e0563f"/>`;
-    else body = `<polygon points="16,16 26,26 16,30" fill="#6ee7b7"/><polygon points="48,16 38,26 48,30" fill="#6ee7b7"/><path d="M20 44 L32 18 L44 44 L32 50 Z" fill="#2c4c52" stroke="#6ee7b7" stroke-width="1.8"/><circle cx="26" cy="34" r="2.3" fill="#6ee7b7"/><circle cx="38" cy="34" r="2.3" fill="#6ee7b7"/>`;
-  } else if(a.set === "people"){
-    body = `<path d="M14 54 C16 42, 48 42, 50 54 Z" fill="#3a3d46"/>
-      <circle cx="32" cy="28" r="13" fill="#e0c2a8"/>`;
-    if(a.id === "p_classic") body = `<path d="M14 54 C16 42, 48 42, 50 54 Z" fill="#525560"/><circle cx="32" cy="27" r="12" fill="#d4d4d8"/>`;
-    else if(a.id === "p_coder") body += `<path d="M19 26 Q32 12 45 26" fill="#27272a"/><rect x="21" y="25" width="9" height="6" rx="2" fill="none" stroke="#18181b" stroke-width="2"/><rect x="34" y="25" width="9" height="6" rx="2" fill="none" stroke="#18181b" stroke-width="2"/><line x1="30" y1="28" x2="34" y2="28" stroke="#18181b" stroke-width="2"/>`;
-    else if(a.id === "p_skater") body += `<path d="M18 26 Q32 10 46 26 Z" fill="#b48ef7"/><rect x="18" y="23" width="28" height="4" rx="2" fill="#9a72e6"/>`;
-    else if(a.id === "p_chef") body += `<path d="M19 23 Q15 12 25 14 Q32 7 39 14 Q49 12 45 23 Z" fill="#f4f4f4"/>`;
-    else if(a.id === "p_explore") body += `<ellipse cx="32" cy="21" rx="18" ry="4" fill="#8b6f47"/><path d="M21 21 Q32 8 43 21 Z" fill="#a08156"/>`;
-    else if(a.id === "p_dj") body += `<path d="M17 29 A15 15 0 0 1 47 29" fill="none" stroke="#6ee7b7" stroke-width="3.5"/><rect x="13" y="25" width="6" height="11" rx="3" fill="#6ee7b7"/><rect x="45" y="25" width="6" height="11" rx="3" fill="#6ee7b7"/>`;
-    else if(a.id === "p_astro") body = `<path d="M14 54 C16 42, 48 42, 50 54 Z" fill="#d4d4d8"/><circle cx="32" cy="29" r="15" fill="#f4f4f4"/><rect x="21" y="21" width="22" height="14" rx="7" fill="#1e293b"/><ellipse cx="27" cy="25" rx="4" ry="2" fill="#7dd3fc" fill-opacity=".6"/>`;
-    else body += `<rect x="18" y="23" width="28" height="8" rx="4" fill="#111" stroke="#6ee7b7" stroke-width="1.8"/><line x1="22" y1="27" x2="42" y2="27" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/>`;
-  } else {
-    if(a.id === "f_onigiri") body = `<polygon points="32,14 50,46 14,46" fill="#f4f4f4" stroke="#e5e5e5" stroke-width="2" stroke-linejoin="round"/><rect x="24" y="34" width="16" height="12" rx="2" fill="#18181b"/>`;
-    else if(a.id === "f_avo") body = `<ellipse cx="32" cy="33" rx="15" ry="20" fill="#4f7d3a"/><ellipse cx="32" cy="34" rx="11.5" ry="16" fill="#b7d972"/><circle cx="32" cy="38" r="7" fill="#6e4427"/>`;
-    else if(a.id === "f_crois") body = `<path d="M14 38 C16 20, 48 20, 50 38 C42 32, 22 32, 14 38 Z" fill="#d99748"/><path d="M25 24 L27 33 M39 24 L37 33" stroke="#9e6220" stroke-width="2"/>`;
-    else if(a.id === "f_donut") body = `<circle cx="32" cy="32" r="20" fill="#d9a066"/><circle cx="32" cy="32" r="17" fill="#ec8fb4"/><circle cx="32" cy="32" r="7" fill="${a.bg}"/><circle cx="24" cy="22" r="1.8" fill="#f6c86a"/><circle cx="41" cy="25" r="1.8" fill="#6ee7b7"/><circle cx="36" cy="42" r="1.8" fill="#f4f4f4"/>`;
-    else if(a.id === "f_boba") body = `<rect x="21" y="21" width="22" height="28" rx="5" fill="#d9b38c"/><path d="M18 21 H46" stroke="#f4f4f4" stroke-width="3.5" stroke-linecap="round"/><line x1="34" y1="11" x2="32" y2="21" stroke="#6ee7b7" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="43" r="2.6" fill="#18181b"/><circle cx="33" cy="44" r="2.6" fill="#18181b"/><circle cx="38" cy="42" r="2.6" fill="#18181b"/>`;
-    else if(a.id === "f_sushi") body = `<rect x="16" y="30" width="32" height="14" rx="7" fill="#f4f4f4"/><path d="M14 32 Q32 16 50 32 Z" fill="#e86f51"/><path d="M24 25 L22 31 M32 23 L30 31 M40 25 L38 31" stroke="#ffd6c9" stroke-width="1.5"/>`;
-    else if(a.id === "f_ramen") body = `<path d="M13 30 H51 A19 19 0 0 1 13 30 Z" fill="#c94b3b"/><rect x="13" y="28" width="38" height="4" rx="2" fill="#f4f4f4"/><circle cx="27" cy="25" r="4" fill="#f6c86a"/><line x1="28" y1="22" x2="48" y2="14" stroke="#d99748" stroke-width="2.5" stroke-linecap="round"/>`;
-    else if(a.id === "f_matcha") body = `<polygon points="15,43 32,22 49,43" fill="#77b255"/><rect x="15" y="36" width="34" height="8" rx="2" fill="#f4f4f4"/><circle cx="32" cy="20" r="3.5" fill="#f6c86a"/>`;
-    else body = `<circle cx="32" cy="34" r="18" fill="#3a2c4f" stroke="#6ee7b7" stroke-width="1.8"/><polygon points="32,16 35,26 45,29 35,32 32,42 29,32 19,29 29,26" fill="#f6c86a"/>`;
-  }
-  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64"><defs>${defs}</defs><circle cx="32" cy="32" r="32" fill="${a.bg}"/>${body}</svg>`;
 }
 
 /* =========================================================
@@ -1051,7 +916,7 @@ function hintsUsed(){ const g = state.game; return g ? Math.max(g.hintN || 0, Ob
 function dailyHints(){ return state.dailyHint && state.dailyHint.date === getTodayKey() ? state.dailyHint.n : 0; }
 function dailyPaid(){ return !!(state.game && state.game.isDaily && state.dailyDoneDate === getTodayKey()); }
 function rewardFactor(h){ return Math.max(0.25, 1 - HINT_PENALTY * h); }
-const ownedAv = id => state.unlockedAvatars.includes(id) || PB.has("nona:" + id);
+const RAR_KEYS = Object.keys(RARITIES), avatars = () => PB.avs(), rarOf = a => RAR_KEYS[a.rar];
 let _rt = 0;
 function repStats(){ clearTimeout(_rt); _rt = setTimeout(() => PB.stats({ xp: state.monthlyXP, streak: state.streak, best: state.monthBest || 0, season: state.seasonKey, level: state.level, coins: state.coins }), 1200); }
 function lbBody(d){
@@ -1619,14 +1484,11 @@ const sheetHdr = document.getElementById("sheet-hdr");
 const sheetTitle = document.getElementById("sheet-title");
 const sheetBody = document.getElementById("sheet-body");
 let currentSheet = null;
-let avSetFilter = "all";
-let selectedAvId = null;
-let buyArmed = false;
 let resetArmed = false;
 let activeCaseId = "standard";
 
 function openSheet(name){
-  currentSheet = name; buyArmed = false; resetArmed = false;
+  currentSheet = name; resetArmed = false;
   sheetBackdrop.classList.add("show"); sheet.classList.add("show");
   sheet.style.transform = ""; sheetBackdrop.style.opacity = "";
   renderSheet(name);
@@ -1638,7 +1500,6 @@ function closeSheet(){
 }
 sheetBackdrop.addEventListener("click", closeSheet);
 document.getElementById("sheet-back").addEventListener("click", () => {
-  if(currentSheet === "avatars" && selectedAvId){ selectedAvId = null; renderSheet("avatars"); return; }
   openSheet("menu");
 });
 
@@ -1668,7 +1529,7 @@ function renderSheet(name){
     sheetBody.innerHTML = `<div class="menu-grid">
       <button class="menu-tile" data-go="newgame"><span class="menu-ico">${PB.ic("play",52)}</span><span class="menu-lbl">Play</span><span class="menu-sub">5 modes</span></button>
       <button class="menu-tile" data-go="leaderboard"><span class="menu-ico">${PB.ic("trophy",52)}</span><span class="menu-lbl">Leaderboard</span><span class="menu-sub">Monthly prizes</span></button>
-      <button class="menu-tile" data-go="avatars"><span class="menu-ico">${PB.ic("avatars",52)}</span><span class="menu-lbl">Avatars</span><span class="menu-sub">${AVATARS.filter(a => ownedAv(a.id)).length}/${AVATARS.length}</span></button>
+      <button class="menu-tile" data-go="avatars"><span class="menu-ico">${PB.ic("avatars",52)}</span><span class="menu-lbl">Avatars</span><span class="menu-sub">${avatars().filter(a => PB.has(a.id)).length}/${avatars().length}</span></button>
       <button class="menu-tile" data-go="cases"><span class="menu-ico">${PB.ic("case",52)}</span><span class="menu-lbl">Cases</span><span class="menu-sub">${totalCases} unopened</span></button>
       <button class="menu-tile" data-go="profile"><span class="menu-ico">${PB.ic("profile",52)}</span><span class="menu-lbl">Profile</span><span class="menu-sub">Lv ${state.level}</span></button>
       <button class="menu-tile" data-go="spin"><span class="menu-ico">${PB.ic("wheel",52)}</span><span class="menu-lbl">Daily Spin</span><span class="menu-sub">${state.spinDate !== getTodayKey() ? "1 free left" : "Tomorrow"}</span></button>
@@ -1677,7 +1538,7 @@ function renderSheet(name){
       <button class="menu-tile" data-go="settings"><span class="menu-ico">${PB.ic("settings",52)}</span><span class="menu-lbl">Settings</span><span class="menu-sub">Rules</span></button>
       <button class="menu-tile" data-go="home"><span class="menu-ico">${PB.ic("deck",52)}</span><span class="menu-lbl">Deck</span><span class="menu-sub">All games</span></button>
     </div>`;
-    sheetBody.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { const g = b.dataset.go; if(g === "profile"){ closeSheet(); PB.openProfile(); } else if(g === "home"){ closeSheet(); PB.home(); } else openSheet(g); }));
+    sheetBody.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { const g = b.dataset.go; if(g === "profile"){ closeSheet(); PB.openProfile(); } else if(g === "avatars"){ closeSheet(); PB.openAvatars(); } else if(g === "home"){ closeSheet(); PB.home(); } else openSheet(g); }));
   } else if(name === "newgame"){
     sheetHdr.classList.remove("hidden"); sheetTitle.textContent = "New Game";
     sheetBody.innerHTML = `<div class="carousel-wrap" id="diff-carousel"></div><div style="text-align:center;color:var(--mut);font-size:14px;margin-bottom:18px" id="diff-info"></div><div style="text-align:center"><button class="pill-btn" id="btn-play-diff">Play</button></div>`;
@@ -1721,55 +1582,6 @@ function renderSheet(name){
     </div>`;
     document.getElementById("hint-go").addEventListener("click", () => { closeSheet(); useHint(); });
     document.getElementById("hint-no").addEventListener("click", closeSheet);
-  } else if(name === "avatars"){
-    sheetHdr.classList.remove("hidden"); sheetTitle.textContent = selectedAvId ? AVATAR_MAP[selectedAvId].name : "Avatars";
-    if(selectedAvId){
-      const a = AVATAR_MAP[selectedAvId], r = RARITIES[a.rarity], owned = ownedAv(a.id), eq = PB.av() === "nona:" + a.id;
-      sheetBody.innerHTML = `<div class="s-card" style="text-align:center;padding:24px 16px">
-        <div class="${a.rarity==="mythic"?"ring-mythic":""}" style="display:inline-grid;border-radius:50%;padding:5px;border:3px solid ${r.color};margin-bottom:12px">${renderAvatarSVG(a.id, 118)}</div>
-        <div style="font-size:22px;font-weight:400">${a.name}</div>
-        <div style="display:flex;justify-content:center;gap:8px;margin:8px 0 18px">
-          <span class="rar-pill" style="background:${r.color}22;color:${r.color}">${r.label}</span>
-          <span class="rar-pill" style="background:#1c1c20;color:var(--mut)">${a.set}</span>
-        </div>
-        ${owned
-          ? `<button class="pill-btn" id="av-act" ${eq?"disabled":""}>${eq ? "Equipped" : "Equip"}</button>`
-          : a.src === "shop"
-            ? `<button class="pill-btn gold" id="av-act">${buyArmed ? `Confirm · ${fmtNum(a.cost)}` : `Buy · ${fmtNum(a.cost)} coins`}</button>`
-            : `<div style="font-size:13px;color:var(--mut);margin-bottom:14px">Obtained from Cases only</div><button class="pill-btn" id="av-go-case">Get cases</button>`}
-      </div>`;
-      const act = document.getElementById("av-act");
-      if(act && !owned && a.src === "shop"){
-        act.addEventListener("click", () => {
-          if(!buyArmed){ buyArmed = true; renderSheet("avatars"); return; }
-          if(state.coins < a.cost){ toast(`Need ${fmtNum(a.cost)} coins`); return; }
-          state.coins -= a.cost; state.unlockedAvatars.push(a.id); PB.unlock("nona:" + a.id); PB.equip("nona:" + a.id);
-          buyArmed = false; selectedAvId = null; saveState(); updateTopBar(); toast(`${a.name} unlocked`); renderSheet("avatars");
-        });
-      } else if(act && owned && !eq){
-        act.addEventListener("click", () => {
-          PB.equip("nona:" + a.id); saveState(); updateTopBar(); toast("Equipped"); selectedAvId = null; renderSheet("avatars");
-        });
-      }
-      document.getElementById("av-go-case")?.addEventListener("click", () => { selectedAvId = null; openSheet("cases"); });
-      return;
-    }
-    const items = avSetFilter === "all" ? AVATARS : AVATARS.filter(a => a.set === avSetFilter);
-    sheetBody.innerHTML = `
-      <div class="tab-strip">${AVATAR_SETS.map(s=>`<button class="tab-btn ${avSetFilter===s.id?"on":""}" data-set="${s.id}">${s.label}</button>`).join("")}</div>
-      <div class="av-grid">
-        ${items.map(a => {
-          const owned = ownedAv(a.id), eq = PB.av() === "nona:" + a.id, r = RARITIES[a.rarity];
-          return `<button class="av-card ${owned?"":"locked"} ${eq?"equipped":""}" data-av="${a.id}">
-            <div class="av-ring ${a.rarity==="mythic"?"ring-mythic":""}" style="border:2px solid ${r.color}">${renderAvatarSVG(a.id, 54)}</div>
-            <div class="av-name">${a.name}</div>
-            <span class="rar-pill" style="background:${r.color}22;color:${r.color}">${r.label}</span>
-            ${owned ? "" : `<div class="av-src ${a.src==="case"?"case":""}">${a.src==="case" ? "Case only" : fmtNum(a.cost)}</div>`}
-          </button>`;
-        }).join("")}
-      </div>`;
-    sheetBody.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => { avSetFilter = b.dataset.set; renderSheet("avatars"); }));
-    sheetBody.querySelectorAll("[data-av]").forEach(b => b.addEventListener("click", () => { selectedAvId = b.dataset.av; buyArmed = false; renderSheet("avatars"); }));
   } else if(name === "cases"){
     sheetHdr.classList.remove("hidden"); sheetTitle.textContent = "Cases";
     const c = CASES.find(x => x.id === activeCaseId) || CASES[0];
@@ -1899,15 +1711,16 @@ function pickByOdds(odds){
   for(const [rar, pct] of Object.entries(odds)){
     acc += pct;
     if(r <= acc){
-      const pool = AVATARS.filter(a => a.rarity === rar);
-      return pool[Math.floor(Math.random() * pool.length)] || AVATARS[0];
+      const pool = avatars().filter(a => rarOf(a) === rar);
+      return pool[Math.floor(Math.random() * pool.length)] || avatars()[0];
     }
   }
-  return AVATARS[0];
+  return avatars()[0];
 }
 
 function openCaseRoll(c){
   const btn = document.getElementById("btn-open-case");
+  if(!avatars().length) return;
   if((state.casesOwned[c.id]||0) > 0) state.casesOwned[c.id]--;
   else if(state.coins >= c.cost) state.coins -= c.cost;
   else { toast(`Need ${fmtNum(c.cost)} coins`); return; }
@@ -1922,7 +1735,7 @@ function openCaseRoll(c){
 
   track.style.transition = "none";
   track.style.transform = "translateX(0px)";
-  track.innerHTML = items.map(a => `<div class="reel-item" style="border-bottom:3px solid ${RARITIES[a.rarity].color}">${renderAvatarSVG(a.id, 52)}<span style="font-size:10px;color:var(--mut)">${a.name}</span></div>`).join("");
+  track.innerHTML = items.map(a => `<div class="reel-item" style="border-bottom:3px solid ${RARITIES[rarOf(a)].color}"><span class="reel-av">${PB.avOf(a.id)}</span><span style="font-size:10px;color:var(--mut)">${a.name}</span></div>`).join("");
 
   const vpW = track.parentElement.offsetWidth || 340;
   const itemW = 100; // 92 + 8 margin
@@ -1934,16 +1747,16 @@ function openCaseRoll(c){
   });
 
   setTimeout(() => {
-    const r = RARITIES[winner.rarity];
-    const isNew = !ownedAv(winner.id);
+    const r = RARITIES[rarOf(winner)];
+    const isNew = !PB.has(winner.id);
     if(isNew){
-      state.unlockedAvatars.push(winner.id); PB.unlock("nona:" + winner.id);
+      (state.won = state.won || []).push(winner.id); PB.unlock(winner.id);
       resEl.innerHTML = `<div style="font-size:17px;color:${r.color}">New! ${winner.name} (${r.label})</div>`;
     } else {
       recordCoinGain(r.refund);
       resEl.innerHTML = `<div style="font-size:15px;color:var(--gold)">Duplicate · +${fmtNum(r.refund)} coins</div>`;
     }
-    if(["epic","legendary","mythic"].includes(winner.rarity)) spawnConfetti(28);
+    if(winner.rar > 1) spawnConfetti(28);
     haptic([15,30,15]); saveState(); updateTopBar();
     btn.disabled = false;
     btn.textContent = (state.casesOwned[c.id]||0) > 0 ? `Open free (${state.casesOwned[c.id]})` : `Open · ${fmtNum(c.cost)} coins`;
@@ -2066,9 +1879,12 @@ if(state.game && state.game.board && state.game.board.length === 81 && !state.ga
 window.__suspend = () => { window.__away = true; closeSheet(); if(phase === "playing") togglePause(); };
 window.__resume = () => { window.__away = false; };
 window.__save = () => { saveState(); return localStorage.getItem(SAVE_KEY) === JSON.stringify(state); };
+/* takes coins for an avatar, once per purchase id: coins and id go into the save together */
+window.__charge=(id,cost)=>{const o=state,was=o.paid||[];if(was.includes(id))return true;if(!(cost>0)||!(state.coins>=cost))return'coins';
+ state.coins-=cost;o.paid=was.concat(id).slice(-40);if(window.__save()===false){state.coins+=cost;o.paid=was;window.__save();return'save'}updateTopBar();return true};
 window.__prize = d => { recordCoinGain(d.coins); saveState(); updateTopBar(); toast(`Last month #${d.place} · +${fmtNum(d.coins)} coins`); PB.prizeDone(d); };
-PB.on(() => { updateTopBar(); if(currentSheet === "avatars") renderSheet("avatars"); });
-repStats(); PB.hello(); state.unlockedAvatars.forEach(id => PB.unlock("nona:" + id));
+PB.on(() => { updateTopBar(); if(currentSheet === "menu") renderSheet("menu"); });
+repStats(); PB.hello(); (state.won || []).forEach(PB.unlock); // avatars from cases, in case the shell missed one
 </script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 window.PB=(function(){
  const standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[],full=false;
  const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
- const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
+ const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>*,.pav>*{width:100%;height:100%;display:block}';(document.head||document.documentElement).appendChild(st);
  // rendered icons live once in the shell; tools/render-icons.js makes them
  let IC={};try{IC=(!standalone&&parent.ICONS)||{}}catch(e){}
  const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+(IC[n]||'data:,')+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
@@ -15,6 +15,8 @@ window.PB=(function(){
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
   else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
+  /* the shell asks for the coins of an avatar; no answer if it went wrong, then it asks again with the same id */
+  else if(d.t==='charge'){if(e.source!==parent)return;try{const r=window.__charge(d.id,d.cost);post({t:'charged',id:d.id,ok:r===true,err:r===true?'':r})}catch(x){console.error(x)}}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='net'){try{window.__net&&window.__net(d)}catch(x){console.error(x)}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
@@ -22,7 +24,7 @@ window.PB=(function(){
  return{game:GAME,ic,avOf:id=>{try{return standalone?'':'<span class="pb-av">'+parent.avInner(id,64)+'</span>'}catch(e){return''}},icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
-  openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
+  openProfile:()=>post({t:'openProfile'}),openAvatars:()=>post({t:'openAvatars'}),avs:()=>{try{return parent.AvCat?parent.AvCat.CAT:[]}catch(e){return[]}},home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
   stats:o=>post({t:'stats',stats:o}),lb:cb=>{lbCb=cb;post({t:'lb'})},prizeDone:d=>post({t:'prizeDone',month:d.month}),friends:()=>post({t:'friends'}),net:(cmd,o)=>post({t:'net',cmd,o}),on:f=>subs.push(f),hello:()=>post({t:'hello'})}
 })();
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),fmt=n=>Math.round(+n||0).toLocaleString('en-US');
@@ -47,6 +49,9 @@ const kit={
  report(){PB.stats(Object.assign({xp:S.xp,streak:S.bs,best:S.bw,season:S.season,level:lv(),coins:S.coins},typeof extraStats=='function'?extraStats():{}))},
  ready(){hud();kit.report();PB.hello()}};
 window.__save=()=>{save();return localStorage.getItem(KEY)===JSON.stringify(S)};
+/* takes coins for an avatar, once per purchase id: coins and id go into the save together */
+window.__charge=(id,cost)=>{const o=S,was=o.paid||[];if(was.includes(id))return true;if(!(cost>0)||!(S.coins>=cost))return'coins';
+ S.coins-=cost;o.paid=was.concat(id).slice(-40);if(window.__save()===false){S.coins+=cost;o.paid=was;window.__save();return'save'}hud();return true};
 window.__prize=d=>{S.coins+=d.coins;save();hud();toast('Last month: #'+d.place+', +'+fmt(d.coins)+' coins');PB.prizeDone(d)};
 /* ---------- toast, confetti ---------- */
 let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3500)}

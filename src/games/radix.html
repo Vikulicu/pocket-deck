@@ -796,14 +796,6 @@ input{font:inherit;color:inherit;border:0;outline:0}
 .m-sub{font-size:14px;color:var(--mut)}
 .name-row{display:flex;gap:8px;width:100%;margin-top:4px}
 .name-input{flex:1;background:var(--row);border-radius:20px;padding:12px 16px;font-size:15px;color:var(--fg);min-height:48px}
-.avatar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
-.avatar-card{background:var(--row);border-radius:22px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:108px;transition:transform .18s var(--ease-spring),opacity .2s var(--ease)}
-.avatar-card.selected{outline:2px solid var(--accent)}
-.avatar-card.locked{opacity:.52}
-.avatar-card:active{transform:scale(.95)}
-.avatar-rarity{font-size:11px;color:var(--mut)}
-.avatar-rarity.rare{color:var(--mint)}
-.avatar-rarity.epic{color:var(--gold)}
 .medals-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .medal-mini{background:var(--row);border-radius:18px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:.45}
 .medal-mini.earned{opacity:1}
@@ -853,7 +845,7 @@ input{font:inherit;color:inherit;border:0;outline:0}
 .ambient-halo{width:min(34cqh,330px)}.key,.key-spacer{width:clamp(54px,8.6cqh,78px)}.keypad{gap:clamp(8px,1.6cqh,15px) 28px}
 .sheet-overlay{align-items:center;padding:calc(var(--safe-top,0px) + 24px) 24px 24px}
 .sheet{max-width:680px;height:min(780px,100%);border-radius:36px}.sheet:has(.menu-grid){height:auto;max-height:100%}
-.menu-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.sheet-handle-area{height:44px}.sheet:has(.menu-grid) .sheet-handle-area{height:60px}.sheet-body{padding:4px 32px 32px}.avatar-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.menu-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.sheet-handle-area{height:44px}.sheet:has(.menu-grid) .sheet-handle-area{height:60px}.sheet-body{padding:4px 32px 32px}
 }
 @media (min-width:700px) and (min-height:600px) and (max-height:719px){#panel{height:300px}.panel-layer{padding:22px 18px 14px}#stageWord{font-size:42px}#idleHero{gap:4px}.brand-emblem{width:34px;height:34px}#eqStage{min-height:84px}}
 </style>
@@ -976,7 +968,7 @@ input{font:inherit;color:inherit;border:0;outline:0}
 window.PB=(function(){
  const GAME='radix',standalone=(parent===window);let prof={name:'Player',av:'',avSvg:'',unlocked:[]},lbCb=null,subs=[],full=false;
  const post=m=>{if(standalone)return;try{parent.postMessage(Object.assign({p:'parlor',game:GAME},m),'*')}catch(e){}};
- const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>svg,.pav>svg{width:100%!important;height:100%!important;display:block}';(document.head||document.documentElement).appendChild(st);
+ const st=document.createElement('style');st.textContent='.pb-av,.pav{border-radius:50%;overflow:hidden;display:inline-block;flex:none;vertical-align:middle;background:#1c1c20}.pb-av>*,.pav>*{width:100%;height:100%;display:block}';(document.head||document.documentElement).appendChild(st);
  // rendered icons live once in the shell; tools/render-icons.js makes them
  let IC={};try{IC=(!standalone&&parent.ICONS)||{}}catch(e){}
  const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+(IC[n]||'data:,')+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
@@ -987,13 +979,15 @@ window.PB=(function(){
   else if(d.t==='safe'){full=!!d.full;document.documentElement.style.setProperty('--safe-top',d.top+'px');try{window.__safe&&window.__safe()}catch(x){}}
   else if(d.t==='suspend'){try{window.__suspend&&window.__suspend()}catch(x){}}
   else if(d.t==='save'){let ok=true;try{ok=window.__save?window.__save()!==false:true}catch(x){ok=false}post({t:'saved',ok})}
+  /* the shell asks for the coins of an avatar; no answer if it went wrong, then it asks again with the same id */
+  else if(d.t==='charge'){if(e.source!==parent)return;try{const r=window.__charge(d.id,d.cost);post({t:'charged',id:d.id,ok:r===true,err:r===true?'':r})}catch(x){console.error(x)}}
   else if(d.t==='resume'){try{window.__resume&&window.__resume()}catch(x){}}
   else if(d.t==='lb'){lbCb&&lbCb(d.data)}
   else if(d.t==='prize'){try{window.__prize&&window.__prize(d)}catch(x){}}});
  return{game:GAME,ic,avOf:id=>{try{return standalone?'':'<span class="pb-av">'+parent.avInner(id,64)+'</span>'}catch(e){return''}},icon:n=>IC[n]||'data:,',medal:t=>t==='Diamond'?'diamondtier':t.toLowerCase(),embedded:!standalone,isFull:()=>standalone?!!document.fullscreenElement:full,get profile(){return prof},name:()=>prof.name,av:()=>prof.av,has:id=>prof.unlocked.indexOf(id)>=0,
   avHtml:s=>'<span class="pb-av" style="width:'+s+'px;height:'+s+'px">'+(prof.avSvg||'')+'</span>',
   unlock:id=>{if(prof.unlocked.indexOf(id)<0)prof.unlocked.push(id);post({t:'unlock',id})},equip:id=>{prof.av=id;post({t:'equip',id})},
-  openProfile:()=>post({t:'openProfile'}),home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
+  openProfile:()=>post({t:'openProfile'}),openAvatars:()=>post({t:'openAvatars'}),avs:()=>{try{return parent.AvCat?parent.AvCat.CAT:[]}catch(e){return[]}},home:()=>post({t:'home'}),fullscreen:()=>post({t:'fullscreen'}),
   stats:o=>post({t:'stats',stats:o}),lb:cb=>{lbCb=cb;post({t:'lb'})},prizeDone:d=>post({t:'prizeDone',month:d.month}),on:f=>subs.push(f),hello:()=>post({t:'hello'})}
 })();
 </script>
@@ -1033,18 +1027,6 @@ window.PB=(function(){
     { id: 'amber', name: 'Amber',          cost: 900,  swatch: '#f6c86a' },
     { id: 'sage',  name: 'Sage',           cost: 1200, swatch: '#a7f3d0' },
     { id: 'slate', name: 'Obsidian Slate', cost: 1600, swatch: '#cbd5e1' }
-  ];
-
-  const AVATARS = [
-    { id: 'root',    tab: 'Roots',  name: 'Radix',  rarity: 'Common', cost: 0 },
-    { id: 'ring',    tab: 'Roots',  name: 'Unit',   rarity: 'Common', cost: 0 },
-    { id: 'tri',     tab: 'Roots',  name: 'Simplex',rarity: 'Rare',   cost: 500 },
-    { id: 'orbit',   tab: 'Orbits', name: 'Pulse',  rarity: 'Common', cost: 0 },
-    { id: 'eclipse', tab: 'Orbits', name: 'Phase',  rarity: 'Rare',   cost: 750 },
-    { id: 'nova',    tab: 'Orbits', name: 'Vector', rarity: 'Epic',   cost: 1400 },
-    { id: 'delta',   tab: 'Glyphs', name: 'Delta',  rarity: 'Common', cost: 0 },
-    { id: 'sigma',   tab: 'Glyphs', name: 'Sigma',  rarity: 'Rare',   cost: 900 },
-    { id: 'inf',     tab: 'Glyphs', name: 'Lemniscate', rarity: 'Epic', cost: 1600 }
   ];
 
   const todayKey = () => {
@@ -1366,7 +1348,6 @@ window.PB=(function(){
   let lastResult = null;
   let activeSheet = null;
   let sheetStack = [];
-  let avatarTab = 'Roots';
   let customRangesOpen = false;
   let resetArm = false;
   let resetTimer = 0;
@@ -1971,21 +1952,6 @@ window.PB=(function(){
      ========================================================================= */
   const coinSvg = (s = 17) => PB.ic('coin', s + 5);
 
-  function avatarSvg(id, size = 32) {
-    const c = 'currentColor';
-    switch (id) {
-      case 'root': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h5l5 10 6-22h8"/></svg>`;
-      case 'tri': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linejoin="round"><polygon points="18,6 30,28 6,28"/></svg>`;
-      case 'orbit': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2"><circle cx="18" cy="18" r="4" fill="${c}"/><circle cx="18" cy="18" r="11" opacity=".5"/></svg>`;
-      case 'eclipse': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#6ee7b7" stroke-width="2"><circle cx="18" cy="18" r="10"/><circle cx="23" cy="14" r="5" fill="var(--row)"/></svg>`;
-      case 'nova': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#f6c86a" stroke-width="1.8"><ellipse cx="18" cy="18" rx="13" ry="5" transform="rotate(-30 18 18)"/><ellipse cx="18" cy="18" rx="13" ry="5" transform="rotate(30 18 18)"/><circle cx="18" cy="18" r="2.5" fill="#f6c86a"/></svg>`;
-      case 'delta': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"><path d="M18 8L28 27H8L18 8Z"/><line x1="18" y1="8" x2="18" y2="27" opacity=".4"/></svg>`;
-      case 'sigma': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 9H11l8 9-8 9h14"/></svg>`;
-      case 'inf': return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="#f6c86a" stroke-width="2" stroke-linecap="round"><path d="M18 18c-3-4-9-4-9 0s6 4 9 0 9-4 9 0-6 4-9 0z"/></svg>`;
-      default: return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" stroke="${c}" stroke-width="2"><circle cx="18" cy="18" r="10"/></svg>`;
-    }
-  }
-
   function buildSparkline(runs, tall = false, interactive = false) {
     const list = runs.slice(0, 20).reverse();
     if (!list.length) return '<div class="row-sub" style="padding:18px 0;text-align:center;">No runs yet</div>';
@@ -2446,16 +2412,6 @@ function radixLb(d) {
   function renderProfileSheet() {
     const lvl = getLevelInfo(state.progression.xp);
     const tier = getMedalTier(lvl.level);
-    const owns = id => state.profile.unlockedAvatars.includes(id) || PB.has('radix:' + id);
-    const tabs = ['Roots', 'Orbits', 'Glyphs'].map(t => `<button type="button" class="${avatarTab === t ? 'active' : ''}" data-tab="${t}">${t}</button>`).join('');
-    const avs = AVATARS.filter(a => a.tab === avatarTab).map(a => {
-      const owned = owns(a.id);
-      const sel = PB.av() === 'radix:' + a.id;
-      const rc = a.rarity === 'Rare' ? 'rare' : (a.rarity === 'Epic' ? 'epic' : '');
-      return `<button type="button" class="avatar-card ${sel ? 'selected' : ''} ${!owned ? 'locked' : ''}" data-av="${a.id}">
-        ${avatarSvg(a.id, 34)}<span style="font-size:13px">${a.name}</span><span class="avatar-rarity ${rc}">${owned ? a.rarity : fmt(a.cost)}</span>
-      </button>`;
-    }).join('');
     const medals = MEDAL_TIERS.map(t => `<div class="medal-mini ${lvl.level >= t.minLvl ? 'earned' : ''}">
       <div class="medal-dot">${PB.ic(PB.medal(t.name), 48)}<b>${t.minLvl}</b></div><span>${t.name}</span>
     </div>`).join('');
@@ -2468,31 +2424,15 @@ function radixLb(d) {
           <div class="xp-bar-meta"><span>${state.progression.month}</span><span>${lvl.currentXp} / 500 XP</span></div>
         </div>
         <button id="editProf" class="pill pill-secondary pill-sm" type="button">${PB.avHtml(22)}&nbsp; ${String(PB.name()).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')} · Edit profile</button>
+        <button id="editAv" class="pill pill-secondary pill-sm" type="button">Avatars</button>
       </div>
-      <div class="sec-label">Avatar shop</div>
-      <div class="seg" id="segAv"><div class="seg-thumb"></div>${tabs}</div>
-      <div class="avatar-grid">${avs}</div>
       <div class="sec-label">Season medals</div>
       <div class="medals-grid">${medals}</div>
       <div class="sec-label">Radix leaderboard</div>
       <div id="lbx"><div class="lb-note">Loading…</div></div>
     `;
     $('editProf').addEventListener('click', () => PB.openProfile());
-    elSheetBody.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
-      avatarTab = b.dataset.tab; renderSheet('profile', true);
-    }));
-    elSheetBody.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => {
-      const a = AVATARS.find(x => x.id === b.dataset.av);
-      if (!a) return;
-      if (owns(a.id)) {
-        PB.equip('radix:' + a.id); renderSheet('profile', true);
-      } else if (state.progression.coins >= a.cost) {
-        state.progression.coins -= a.cost;
-        state.profile.unlockedAvatars.push(a.id);
-        PB.unlock('radix:' + a.id); PB.equip('radix:' + a.id);
-        saveState(); showToast(`${a.name} unlocked`); renderSheet('profile', true);
-      } else showToast('Need more coins');
-    }));
+    $('editAv').addEventListener('click', () => PB.openAvatars());
     PB.lb(d => { const el = $('lbx'); if (el) el.innerHTML = radixLb(d); });
   }
 
@@ -2666,12 +2606,14 @@ function radixLb(d) {
   window.__safe = () => { if (activeSheet === 'settings') renderSheet('settings', true); };
   window.__suspend = () => { if (mode === 'playing') togglePause(); };
   window.__save = () => { saveState(); return localStorage.getItem(STORAGE_KEY) === JSON.stringify(state); };
+/* takes coins for an avatar, once per purchase id: coins and id go into the save together */
+window.__charge=(id,cost)=>{const o=state,was=o.paid||[];if(was.includes(id))return true;if(!(cost>0)||!(state.progression.coins>=cost))return'coins';
+ state.progression.coins-=cost;o.paid=was.concat(id).slice(-40);if(window.__save()===false){state.progression.coins+=cost;o.paid=was;window.__save();return'save'}return true};
   window.__prize = d => { state.progression.coins += d.coins; saveState(); showToast(`Last month #${d.place} · +${fmt(d.coins)} coins`); PB.prizeDone(d); };
   init();
   restoreRun();
   repStats();
   PB.hello();
-  state.profile.unlockedAvatars.forEach(id => PB.unlock('radix:' + id));
 })();
 </script>
 </body>

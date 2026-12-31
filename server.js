@@ -70,6 +70,12 @@ function bad(n) {
 const okName = n => typeof n === 'string' && /^[A-Za-z0-9_.-]{3,16}$/.test(n) && !bad(n);
 const num = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0)));
 
+// ---- rooms (online.js, built from src/online.js) and the avatar list, which comes in the same file ----
+let makeRooms = null; try { makeRooms = require('./online.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; console.log('no online.js, playing online is off'); }
+const AV = makeRooms && makeRooms.avatars;
+// Old avatars become new ones, see src/avatars.js. True if the profile changed.
+const swapAvatars = o => !!(AV && o && o.games) && AV.migrate(o, o.saves);
+
 // ---- in-memory index ----
 const idx = new Map(), names = new Map();
 // Profiles saved by the standalone Riffle have the game state at the top level: convert on the fly.
@@ -94,7 +100,15 @@ function reg(id, o) {
 }
 for (const f of fs.readdirSync(DIR)) {
   if (!f.endsWith('.json') || f[0] === '_') continue;
-  try { reg(f.slice(0, -5), migrate(JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')))); } catch (e) {}
+  try {
+    const file = path.join(DIR, f), raw = fs.readFileSync(file, 'utf8'), o = migrate(JSON.parse(raw));
+    if (swapAvatars(o)) { // happens once per profile; the file as it was is kept
+      const keep = path.join(DIR, '_before-avatars'); fs.mkdirSync(keep, { recursive: true });
+      if (!fs.existsSync(path.join(keep, f))) fs.writeFileSync(path.join(keep, f), raw);
+      fs.writeFileSync(file + '.tmp', JSON.stringify(o)); fs.renameSync(file + '.tmp', file);
+    }
+    reg(f.slice(0, -5), o);
+  } catch (e) { console.log('skipped ' + f + ': ' + e.message); }
 }
 const free = (n, id) => { const h = names.get(n.toLowerCase()); return !h || h === id; };
 function gen(id) { let n; do { n = 'Player' + (1000 + Math.floor(Math.random() * 90000)); } while (!free(n, id)); return n; }
@@ -104,6 +118,7 @@ function put(id, o) {
   let old = {}; try { old = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {}
   o.id = id;
   if (!o.games || typeof o.games !== 'object') o = migrate(o);
+  swapAvatars(o); // a page that was still open on the old version
   let name = typeof o.name === 'string' ? o.name.trim() : '';
   const cur = old.name, nm = old.nm || '';
   if (!cur) { if (!(okName(name) && free(name, id))) name = gen(id); o.nm = ''; }
@@ -149,8 +164,6 @@ function prize(g, id, claimed) {
   } catch (e) { return {}; }
 }
 
-// ---- rooms (online.js, built from src/online.js) ----
-let makeRooms = null; try { makeRooms = require('./online.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; console.log('no online.js, playing online is off'); }
 const hits = new Map(); setInterval(() => hits.clear(), 60000).unref();
 const send = (res, code, body, type = 'application/json') => {
   res.writeHead(code, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });

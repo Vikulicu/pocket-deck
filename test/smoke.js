@@ -108,8 +108,8 @@ async function home(b, w, h) {
   check(await p.evaluate(`DECK.slice(0,3).map(m=>m.id).join() === 'kicker,${fav},nona' && cur() === '${last}'`), tag + 'favourites go first');
   for (const k of ['lb', 'prof']) {
     await p.evaluate(([k, last]) => { if (k === 'lb') { lbGame = last; openLB(); } else openProfile(); }, [k, last]); await settle();
-    check(await p.evaluate(() => { const s = document.querySelector('.sbody'), t = document.querySelector('.tabs'), o = t.querySelector('.on').getBoundingClientRect(), r = t.getBoundingClientRect(); return s.scrollWidth <= s.clientWidth && o.left >= r.left - 1 && o.right <= r.right + 1; }), tag + k + ' sheet and chosen tab fit');
-    if (k === 'prof') check(await p.evaluate(`[...document.querySelectorAll('[data-tab]')].map(e=>e.dataset.tab).join() === 'nona,radix,riffle'`), tag + 'no avatar tab for games without avatars');
+    check(await p.evaluate(() => { const s = document.querySelector('.sbody'), t = document.querySelector('.tabs'); if (!t) return s.scrollWidth <= s.clientWidth; const o = t.querySelector('.on').getBoundingClientRect(), r = t.getBoundingClientRect(); return s.scrollWidth <= s.clientWidth && o.left >= r.left - 1 && o.right <= r.right + 1; }), tag + k + ' sheet and chosen tab fit');
+    if (k === 'prof') { await p.click('[data-act=avatars]'); await settle(); check(await p.evaluate(() => { const s = document.querySelector('.sbody'); return s.scrollWidth <= s.clientWidth && document.querySelectorAll('.ag [data-av]').length === 40; }), tag + 'avatars page fits and shows all'); }
     await p.keyboard.press('Escape'); await settle();
   }
   await p.reload(); await p.waitForTimeout(600); check(await p.evaluate(`DECK[0].id === 'kicker' && !P.fav.includes('riffle')`), tag + 'favourites survive a reload');
