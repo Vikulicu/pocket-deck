@@ -1,5 +1,5 @@
 // Rooms over real HTTP against a throwaway server: full games, cheating, dropped connections, restarts, bots, limits, and nothing secret in any message.
-const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), FF = require('../src/games/fourfall.engine.js'), KE = require('../src/games/kicker.engine.js');
+const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), FF = require('../src/games/fourfall.engine.js'), KE = require('../src/games/kicker.engine.js'), TL = require('../src/games/tali.engine.js');
 const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rooms-')); let fail = 0, base = '', srv, count = 0;
 const check = (ok, what) => { count++; if (!ok) { fail++; console.log('FAILED ' + what); } }, wait = ms => new Promise(r => setTimeout(r, ms)), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const until = async (f, ms = 8000) => { for (let t = Date.now(); Date.now() - t < ms; await wait(15)) { const v = await f(); if (v) return v; } return null; };
@@ -53,6 +53,19 @@ const groups = {
     for (const [a] of [A, B]) { const g = a.room.g; let r = FF.create(a === A[0] ? first : g.m.length % 2 ? (g.w === 3 ? 1 : g.w) : 1); if (a === A[0]) { for (const c of g.m) r = FF.drop(r, c); check(eq(r, g), 'the moves lead to the result'); } check(a.room.res.why === 'game' && a.room.score.reduce((x, y) => x + y) === (g.w < 3 ? 1 : 0), 'the winner gets a point'); }
     await A[1].post('ready', { on: 1 }); check(A[1].room.phase === 'end' && A[1].room.seats[1].ready, 'one rematch is not enough'); await A[0].post('ready', { on: 1 }); check(A[0].room.phase === 'play' && A[0].room.g.t === 3 - first && A[0].room.gid !== gid, 'the other one starts the rematch'); await play(A, 3); check(await same(A), 'rematch ends');
     await all[2].post('react', { e: 3 }); check(await until(() => all[3].events.some(e => e.t === 'react' && e.e === 3 && e.seat === 0)), 'reaction arrives'); check(!all[0].events.some(e => e.t === 'react'), 'reaction stays in the room'); check((await all[2].post('react', { e: 1 })).err === 'slow' && (await all[3].post('react', { e: 'hi' })).err === 'bad', 'no floods, no free text');
+  },
+  async tali() { // the server rolls; every step follows the rules, and nobody can choose a die, a turn or a column that is not theirs
+    const ps = await make(2), rolls = [0, 0, 0, 0, 0, 0, 0]; const [a, b] = ps; await a.post('create', { game: 'tali' }); await b.post('join', { code: a.room.code }); let first = 0;
+    for (let n = 0; n < 6; n++) {
+      await a.post('ready', { on: 1 }); await b.post('ready', { on: 1 }); await until(() => ps.every(p => p.room.phase === 'play')); let g = a.room.g; if (n) check(g.t === 3 - first, 'tali starters alternate'); first = g.t; rolls[g.d]++;
+      while (!g.w) {
+        const p = ps[g.t - 1], o = ps[2 - g.t]; if (!n && g.n < 6) { const st = JSON.stringify(g); check((await o.post('act', { c: 0, at: g.n })).err === 'turn' && (await p.post('act', { c: 0, at: g.n + 1 })).err === 'illegal' && (await p.post('act', { c: 3, at: g.n })).err === 'illegal' && (await p.post('act', { c: '0', at: g.n })).err === 'illegal' && JSON.stringify(p.room.g) === st, 'tali refuses cheating'); }
+        const c = TL.think(g, 1, n).c, r = await p.post('act', { c, at: g.n, d: 6, next: 6 }); if (r.err) throw Error(r.err); const h = r.room.g; if (!eq(TL.place(g, c, h.d || 1), { ...h, d: h.w ? 0 : h.d })) { check(false, 'tali a step against the rules'); break; } if (h.d) rolls[h.d]++; g = h;
+      }
+      check(await same(ps) && a.room.phase === 'end' && a.room.res.w === (g.w === 3 ? -1 : g.w - 1), 'tali both see the same end');
+    }
+    check(rolls.slice(1).every(x => x > 5), 'tali all six numbers come up ' + rolls.slice(1));
+    await b.post('leave'); await a.post('back'); await a.post('bot', { seat: 1, lv: 2 }); await a.post('ready', { on: 1 }); for (;;) { const z = await until(() => a.room.phase === 'end' || (a.room.phase === 'play' && a.room.turn === 0)); if (!z) throw Error('tali bot is stuck'); if (a.room.phase === 'end') break; await a.post('act', { c: TL.think(a.room.g, 0, 1).c, at: a.room.g.n }); } check(a.room.g.w > 0, 'tali a full game against a bot in a room');
   },
   async poker() { // four people, a whole table with real decisions and plenty of all-ins, in the end one has everything
     const ps = await make(4); await seat(ps); check(eq(ps.map(p => p.room.me), [0, 1, 2, 3]) && ps[0].room.pals === 4 && ps[0].room.g.T.seats.every(s => s.stack + s.put === 2000), 'poker four equal stacks'); await poker(ps, { push: .3 });

@@ -56,7 +56,7 @@ check(A.now('nonsense') === A.DEFAULT && A.now('__proto__') === A.DEFAULT && A.n
     await p.click('[data-kind=a]'); const an = await p.locator('.ag [data-av]').count(); await p.click('[data-kind=o]'); check(an === 20 && await p.locator('.ag [data-av]').count() === 20, 'page: animals and objects'); await p.click('[data-kind=""]');
     await p.click('[data-av="riffle:19"]'); check(await p.locator('[data-act=buyav]').count() === 0 && (await p.textContent('.avb')).includes('cases'), 'page: a case-only avatar cannot be bought');
 
-    /* ---- buying, in each of the ten games ---- */
+    /* ---- buying, in each of the games ---- */
     const SK = await p.evaluate('SK'), games = Object.keys(SK), coins = g => p.evaluate(([k, g]) => { const s = JSON.parse(localStorage.getItem(k)); return g === 'riffle' ? s.bal : g === 'radix' ? s.progression.coins : s.coins; }, [SK[g], g]);
     const paid = g => p.evaluate(k => (JSON.parse(localStorage.getItem(k)).paid || []).length, SK[g]), done = () => p.waitForFunction('!P.buy && !avBusy', null, { timeout: 20000 });
     const frame = async g => { await p.evaluate(g => openGame(g), g); await p.waitForFunction(g => loaded[g] && active === g && !deckBusy, g); return (await (await p.evaluateHandle(g => frames[g], g)).asElement().contentFrame()); }, leave = async () => { await p.evaluate('closeGame()'); await p.waitForFunction('!active && !deckBusy'); };
@@ -76,7 +76,7 @@ check(A.now('nonsense') === A.DEFAULT && A.now('__proto__') === A.DEFAULT && A.n
 
     /* ---- reloads in the middle ---- */
     const reload = async () => { await p.reload(); await p.waitForFunction('typeof settle === "function"'); await p.waitForTimeout(300); await done(); };
-    const left = A.CAT.filter(a => a.price && a.price <= 4000 && !cheap.slice(0, 10).includes(a) && !A.STARTERS.includes(a.id)); await setCoins('twofold', 40000); await p.reload(); await p.waitForTimeout(500);
+    const left = A.CAT.filter(a => a.price && a.price <= 6000 && !cheap.slice(0, games.length).includes(a) && !A.STARTERS.includes(a.id)); await setCoins('twofold', 90000); await p.reload(); await p.waitForTimeout(500);
     let c0 = await coins('twofold'), n0 = await paid('twofold'), a = left.shift();
     await p.evaluate(av => { P.buy = { id: gid(), av, g: 'twofold', cost: AvCat.MAP[av].price }; saveP(); }, a.id); await reload(); check(c0 - await coins('twofold') === a.price && (await P(p)).unlocked.includes(a.id), 'reload before the game was asked: paid once, unlocked');
     a = left.shift(); c0 = await coins('twofold'); await p.evaluate(([k, av]) => { const b = P.buy = { id: gid(), av, g: 'twofold', cost: AvCat.MAP[av].price }; saveP(); const s = JSON.parse(localStorage.getItem(k)); s.coins -= b.cost; s.paid.push(b.id); localStorage.setItem(k, JSON.stringify(s)); }, [SK.twofold, a.id]);

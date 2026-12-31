@@ -138,7 +138,7 @@ button:focus-visible,#trk:focus-visible{outline:2px solid var(--mint);outline-of
 const GAMES=/*__GAMES__*/;
 window.ICONS=/*__ICONS__*/; /* src/sprites.svg, one image per symbol; the games read these from the shell */
 const ic=(n,s,c)=>'<img class="ic'+(c?' '+c:'')+'" src="'+ICONS[n]+'" width="'+s+'" height="'+s+'" alt="" draggable="false">';
-const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1',twofold:'twofold-1',sweep:'sweep-1',tessel:'tessel-1',glyph:'glyph-1',fourfall:'fourfall-1',patience:'patience-1'};
+const SK={riffle:'riffle-1',kicker:'kicker-1',nona:'nona_v2',radix:'radix_quiet_dark_v1',twofold:'twofold-1',sweep:'sweep-1',tessel:'tessel-1',glyph:'glyph-1',fourfall:'fourfall-1',patience:'patience-1',tali:'tali-1'};
 /* deck order: puzzles first, card games last. Favourites move ahead of it, see DECK. lb: what a leaderboard row says under the name. */
 const META=[
  {id:'nona',name:'Nona',sub:'Sudoku'},
@@ -148,11 +148,12 @@ const META=[
  {id:'tessel',name:'Tessel',sub:'Block puzzle',lb:r=>ic('flame',15)+' '+fmt(r.streak)+' · best '+fmt(r.best)+' · combo '+fmt(r.top)},
  {id:'glyph',name:'Glyph',sub:'Word guess',lb:r=>ic('flame',15)+' '+fmt(r.streak)+' · '+fmt(r.best)+' daily word'+(r.best==1?'':'s')},
  {id:'fourfall',name:'Fourfall',sub:'Four in a row',lb:r=>ic('flame',15)+' '+fmt(r.streak)+' · '+fmt(r.best)+(r.best==1?' win':' wins')},
+ {id:'tali',name:'Tali',sub:'Dice duel',lb:r=>ic('flame',15)+' '+fmt(r.streak)+' · best '+fmt(r.best)},
  {id:'patience',name:'Patience',sub:'Klondike',lb:r=>{const t=r.times||[],i=t[1]?1:0,s=Math.floor(t[i]/1000);return ic('flame',15)+' '+fmt(r.streak)+' · '+fmt(r.best)+(r.best==1?' win':' wins')+(t[i]?' · Draw '+(i?3:1)+' '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'')}},
  {id:'riffle',name:'Riffle',sub:'Blackjack'},
  {id:'kicker',name:'Kicker',sub:'Poker'}];
 const GN=Object.fromEntries(META.map(m=>[m.id,m.name]));
-const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500],twofold:[10000,6000,4000,2500,1500],sweep:[10000,6000,4000,2500,1500],tessel:[10000,6000,4000,2500,1500],glyph:[10000,6000,4000,2500,1500],fourfall:[10000,6000,4000,2500,1500],patience:[10000,6000,4000,2500,1500]};
+const PRIZES={riffle:[50000,25000,15000,10000,5000],kicker:[25000,15000,10000,6000,3000],nona:[25000,15000,10000,6000,3000],radix:[10000,6000,4000,2500,1500],twofold:[10000,6000,4000,2500,1500],sweep:[10000,6000,4000,2500,1500],tessel:[10000,6000,4000,2500,1500],glyph:[10000,6000,4000,2500,1500],fourfall:[10000,6000,4000,2500,1500],tali:[10000,6000,4000,2500,1500],patience:[10000,6000,4000,2500,1500]};
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),fmt=n=>Math.round(+n||0).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -321,7 +322,7 @@ async function openLB(){curSheet='lb';const g=lbGame;
  const d=await fetchLB(g);if(curSheet=='lb'&&lbGame==g&&$('lbb'))$('lbb').innerHTML=lbRows(d,g)}
 /* ---------- playing with friends: the shell holds the connection and the lobby, the game gets the room through the bridge ----------
    Events come in over one long connection, wishes go out as single requests. Both bring the whole room, n says which one is newer. */
-const ONLINE={fourfall:{bots:['Easy','Medium','Hard'],give:'Your friend wins then.'},kicker:{bots:['Otto','Pip','Vix'],uniq:1,give:'A bot plays your chips then.',note:'Two to four players. Everybody starts with 2,000 table chips, which stay at the table. The last one with chips wins.'}},RK='pocket-deck-room'; /* RK: this device was in a room, so look for it after a reload */
+const ONLINE={fourfall:{bots:['Easy','Medium','Hard'],give:'Your friend wins then.'},tali:{bots:['Easy','Medium','Hard'],give:'Your friend wins then.'},kicker:{bots:['Otto','Pip','Vix'],uniq:1,give:'A bot plays your chips then.',note:'Two to four players. Everybody starts with 2,000 table chips, which stay at the table. The last one with chips wins.'}},RK='pocket-deck-room'; /* RK: this device was in a room, so look for it after a reload */
 const NETERR={busy:'Finish or leave your other game first',nocode:'No room with that code',full:'That room is full',started:'They are in the middle of a game. Try again in a bit.',slow:'Too many tries, wait a minute',crowded:'The server is busy, try again later',account:'You need an account to play online',net:'No connection'};
 let netKey='',netES=null,netUp=false,netSeen=0,netTry=0,netT=0,netGoing=null,room=null,netGame='',netCode='',netMsg='',netWas=0;
 const netWant=()=>!!room||!!netWas||(curSheet=='net'&&!$('sheet').hidden);
@@ -470,6 +471,7 @@ const art={riffle:scene('#3a2a5c',[['cardace',34,37,62,-10],['cardjack',65,38,62
  sweep:scene('#6b3424',[['sweep',50,42,80]]),
  tessel:scene('#6b2746',[['tessel',50,42,80]]),
  glyph:scene('#46521f',[['glyph',50,42,80]]),
+ tali:scene('#7a3038',[['tali',50,42,80]]),
  fourfall:scene('#5d2a6b',[['fourfall',50,42,80]]),
  patience:scene('#4b3a55',[['patience',50,42,80]])};
 function buildDeck(){$('deck').innerHTML=META.map(m=>'<div class="dc" data-id="'+m.id+'"><div class="art">'+art[m.id]+'</div><span class="st"></span><span class="live" hidden>Open</span><div class="cap"><h2>'+m.name+'</h2><small>'+m.sub+'</small></div></div>').join('');cards={};[...$('deck').children].forEach(c=>{cards[c.dataset.id]=c});DECK=order()}

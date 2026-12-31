@@ -5,6 +5,7 @@
 const fs = require('fs'), crypto = require('crypto');
 const FF = require('./games/fourfall.engine.js');
 const KE = require('./games/kicker.engine.js');
+const TE = require('./games/tali.engine.js');
 
 /* ---------- what a room needs to know about a game ----------
    turn: the seat to move, -1 when over. act: the state after what a seat asked for, or null if that is not allowed.
@@ -35,6 +36,16 @@ const TABLES = {
     pass: g => ({ t: KE.legal(g.T).check ? 'check' : 'fold', at: g.k }),
     bot: (g, lv) => ({ ...KE.decide(KE.view(g.T, g.T.h.cur), KINDS[lv], fair, 100), at: g.k }),
     view: (g, i) => ({ T: KE.seen(g.T, i), k: g.k, ev: g.ev })
+  },
+  // everything on the table is public; the next die is rolled only when the one before it is placed
+  tali: {
+    seats: 2, min: 2, levels: 3, left: (g, i) => 1 - i,
+    start: first => TE.create(first + 1, crypto.randomInt(1, 7)),
+    turn: g => g.w ? -1 : g.t - 1,
+    act: (g, seat, o) => g.w || g.t - 1 !== seat || o.at !== g.n ? null : TE.place(g, o.c, crypto.randomInt(1, 7)),
+    over: g => g.w ? { w: g.w === 3 ? -1 : g.w - 1 } : null,
+    bot: (g, lv, seed) => ({ c: TE.think(g, lv, seed).c, at: g.n }),
+    view: g => g
   },
   fourfall: {
     seats: 2, min: 2, levels: 3, left: (g, i) => 1 - i,
