@@ -1,0 +1,8 @@
+name: Idea
+description: A new game or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would you like, and why? }
+    validations: { required: true }

@@ -1,0 +1,34 @@
+# Pushing a tag such as v1.2.0 tests the code and publishes a release with the text from CHANGELOG.md.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the version
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Pack the files
+        run: |
+          mkdir pocket-deck
+          cp parlor.html server.js online.js LICENSE pocket-deck/
+          cp src/words/README.md pocket-deck/WORD-LISTS.md
+          zip -r "pocket-deck-$GITHUB_REF_NAME.zip" pocket-deck
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          grep -q . notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pocket Deck $GITHUB_REF_NAME" --notes-file notes.md parlor.html "pocket-deck-$GITHUB_REF_NAME.zip"

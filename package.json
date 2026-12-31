@@ -1,5 +1,13 @@
 {
   "name": "pocket-deck",
+  "version": "1.0.0",
+  "description": "Eleven small games in one HTML file, with an optional server for accounts, leaderboards and online rooms",
+  "license": "MIT",
+  "homepage": "https://riffle.voicu.fun",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vikulicu/pocket-deck.git"
+  },
   "private": true,
   "scripts": {
     "build": "node build.js",
